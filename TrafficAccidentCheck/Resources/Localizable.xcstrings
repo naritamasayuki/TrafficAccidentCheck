@@ -11107,6 +11107,35 @@
           }
         }
       }
+    },
+    "「正確な位置情報」がオフのため、事故多発地点への接近警告は動作しません（設定アプリ > プライバシー > 位置情報 で変更できます）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「正確な位置情報」がオフのため、事故多発地点への接近警告は動作しません（設定アプリ > プライバシー > 位置情報 で変更できます）。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proximity alerts for accident hotspots are disabled because Precise Location is turned off (you can enable it in Settings > Privacy & Security > Location Services)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由于未开启“精确位置”，事故多发地点接近提醒无法工作（可在 设置 > 隐私与安全性 > 定位服务 中更改）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由於未開啟「準確位置」，事故多發地點接近提醒無法運作（可在 設定 > 隱私權與安全性 > 定位服務 中變更）。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

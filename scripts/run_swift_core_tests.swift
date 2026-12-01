@@ -70,9 +70,17 @@ struct CoreTestRunner {
         let releaseAdConfig = AdMobConfiguration(
             rawAppID: "ca-app-pub-1234567890123456~1234567890",
             rawBannerUnitID: "ca-app-pub-1234567890123456/0987654321",
+            rawInterstitialUnitID: "ca-app-pub-1234567890123456/1122334455",
             forceTestMode: false
         )
         assert(!releaseAdConfig.isUsingTestAds)
+        assert(releaseAdConfig.interstitialUnitID == "ca-app-pub-1234567890123456/1122334455")
+        let bannerOnlyConfig = AdMobConfiguration(
+            rawAppID: "ca-app-pub-1234567890123456~1234567890",
+            rawBannerUnitID: "ca-app-pub-1234567890123456/0987654321",
+            forceTestMode: false
+        )
+        assert(bannerOnlyConfig.isUsingTestAds)
         print("[OK] 正常系・異常系: AdMobConfiguration 検証＆フォールバックテスト成功")
 
         // 6. フィルタ永続化と安定ハッシュの検証

@@ -27,6 +27,10 @@ final class LocationAndAlertManager: NSObject, ObservableObject {
     @Published private(set) var hasInitialLocationFix: Bool = false
     /// 位置情報権限ステータス
     @Published private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    /// 「おおよその位置情報」のため接近警告が使えない状態か（UI で注意書きを出す）
+    @Published private(set) var isReducedAccuracy = false
+    /// 接近判定に使ってよい直近の測位（精度・鮮度を満たしたもの）
+    private var lastReliableCoordinate: CLLocationCoordinate2D?
     /// 位置情報権限が拒否または制限されているかどうか
     var isLocationDeniedOrRestricted: Bool {
         authorizationStatus == .denied || authorizationStatus == .restricted
@@ -153,20 +157,37 @@ final class LocationAndAlertManager: NSObject, ObservableObject {
         }
     }
 
+    private func updateAccuracyAuthorization() {
+        isReducedAccuracy = locationManager.accuracyAuthorization == .reducedAccuracy
+    }
+
+    nonisolated static func isUsableFix(
+        _ location: CLLocation,
+        now: Date = Date(),
+        maxAccuracy: CLLocationAccuracy = 100,
+        maxAge: TimeInterval = 30
+    ) -> Bool {
+        location.horizontalAccuracy >= 0
+            && location.horizontalAccuracy <= maxAccuracy
+            && abs(now.timeIntervalSince(location.timestamp)) <= maxAge
+    }
+
     /// 測位開始時にキャッシュ済み位置情報があれば即座に反映し、連続測位を開始する。
     private func startLocationTrackingImmediately() {
         locationManager.startUpdatingLocation()
         if let cachedLocation = locationManager.location,
            CLLocationCoordinate2DIsValid(cachedLocation.coordinate) {
-            applyNewUserCoordinate(cachedLocation.coordinate)
+            applyNewUserCoordinate(cachedLocation.coordinate, isReliableFix: Self.isUsableFix(cachedLocation))
         }
     }
 
     /// 新しい現在地座標を反映し、マップ追従トリガーと接近判定を更新する。
-    private func applyNewUserCoordinate(_ coord: CLLocationCoordinate2D) {
+    private func applyNewUserCoordinate(_ coord: CLLocationCoordinate2D, isReliableFix: Bool = true) {
         self.userCoordinate = coord
         self.hasInitialLocationFix = true
         self.locationUpdateCount += 1
+        guard isReliableFix else { return } // 古い・低精度の位置は地図表示にだけ使う
+        lastReliableCoordinate = coord
         evaluateProximity(at: coord)
     }
 
@@ -184,7 +205,7 @@ final class LocationAndAlertManager: NSObject, ObservableObject {
     /// 監視対象の事故多発ホットスポット一覧を更新し、現在地との距離を即時評価する。
     func updateMonitoredHotspots(_ hotspots: [AccidentHotspot]) {
         self.monitoredHotspots = hotspots
-        if let current = userCoordinate {
+        if let current = lastReliableCoordinate {
             evaluateProximity(at: current)
         }
     }
@@ -343,6 +364,7 @@ extension LocationAndAlertManager: CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
         Task { @MainActor in
+            self.updateAccuracyAuthorization()
             self.authorizationStatus = status
             if status == .authorizedWhenInUse || status == .authorizedAlways {
                 self.startLocationTrackingImmediately()
@@ -355,17 +377,15 @@ extension LocationAndAlertManager: CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let latest = locations.last,
-              CLLocationCoordinate2DIsValid(latest.coordinate),
-              latest.horizontalAccuracy >= 0,
-              latest.horizontalAccuracy <= 100.0,
-              abs(latest.timestamp.timeIntervalSinceNow) <= 30.0 else { return }
+              CLLocationCoordinate2DIsValid(latest.coordinate) else { return }
         let coord = latest.coordinate
+        let reliable = Self.isUsableFix(latest)
         let speed = latest.speed >= 0 ? latest.speed : 0
-        let course: Double? = latest.course >= 0 ? latest.course : nil
+        let course: Double? = (reliable && latest.course >= 0) ? latest.course : nil
         Task { @MainActor in
             self.currentSpeedMetersPerSecond = speed
             self.currentCourseDegrees = course
-            self.applyNewUserCoordinate(coord)
+            self.applyNewUserCoordinate(coord, isReliableFix: reliable)
         }
     }
 

@@ -31,7 +31,9 @@ final class AdMobService: ObservableObject {
     /// 位置情報権限が確定し、かつアプリがアクティブな状態で UMP → ATT → AdMob SDK 初期化を順番に実行する。
     func startAdFlowAfterActive() {
         guard !hasCompletedAdFlow else {
-            initializeIfNeeded()
+            if ConsentInformation.shared.canRequestAds {
+                initializeIfNeeded()
+            }
             return
         }
         guard !isRunningAdFlow else { return }
@@ -50,7 +52,7 @@ final class AdMobService: ObservableObject {
             try? await Task.sleep(nanoseconds: 600_000_000)
             guard UIApplication.shared.applicationState != .background else { return }
 
-            await requestUMPConsentIfNeeded()
+            let canRequestAds = await requestUMPConsentIfNeeded()
             guard UIApplication.shared.applicationState != .background else { return }
 
             // ダイアログ閉鎖直後は一時的に .inactive の場合があるため、短時間だけ .active 復帰を待つ
@@ -64,30 +66,26 @@ final class AdMobService: ObservableObject {
                 AppLogger.ad.info("ATTトラッキング許可ステータス更新: \(String(describing: newStatus.rawValue))")
             }
             self.hasCompletedAdFlow = true
-            self.initializeIfNeeded()
+            if canRequestAds {
+                self.initializeIfNeeded()
+            } else {
+                AppLogger.ad.notice("UMP の同意が得られていないため、広告SDKを初期化しません")
+            }
         }
     }
 
     /// Google UMP（User Messaging Platform）による同意情報の更新・必要時の同意フォーム表示を行う。
-    private func requestUMPConsentIfNeeded() async {
-        let parameters = RequestParameters()
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            ConsentInformation.shared.requestConsentInfoUpdate(with: parameters) { error in
-                if let error {
-                    AppLogger.logError(AppLogger.ad, context: "UMP同意情報更新エラー（続行）", error: error)
-                }
-                Task { @MainActor in
-                    if let rootVC = Self.findKeyRootViewController() {
-                        do {
-                            try await ConsentForm.loadAndPresentIfRequired(from: rootVC)
-                        } catch {
-                            AppLogger.logError(AppLogger.ad, context: "UMP同意フォーム表示エラー（続行）", error: error)
-                        }
-                    }
-                    continuation.resume()
-                }
+    /// 戻り値は広告をリクエストしてよいか（`canRequestAds`）。
+    private func requestUMPConsentIfNeeded() async -> Bool {
+        do {
+            try await ConsentInformation.shared.requestConsentInfoUpdate(with: RequestParameters())
+            if let rootVC = Self.findKeyRootViewController() {
+                try await ConsentForm.loadAndPresentIfRequired(from: rootVC)
             }
+        } catch {
+            AppLogger.logError(AppLogger.ad, context: "UMP同意情報更新・フォーム表示エラー（続行）", error: error)
         }
+        return ConsentInformation.shared.canRequestAds
     }
 
     /// Info.plist の `GADApplicationIdentifier` を検証した上で Google Mobile Ads SDK を安全に初期化する。

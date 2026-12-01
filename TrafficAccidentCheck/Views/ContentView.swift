@@ -67,18 +67,14 @@ struct ContentView: View {
                 topDangerBar
                 quickControlBar
 
-                #if DEBUG
-                if !isGoogleMapsConfigured {
-                    apiKeyNoticeBanner
-                }
-                #endif
-
                 if let errorMsg = dataLoadErrorMessage {
                     errorBanner(message: errorMsg)
                 }
 
                 if locationManager.isLocationDeniedOrRestricted {
                     locationDeniedBanner
+                } else if locationManager.isReducedAccuracy {
+                    reducedAccuracyNoticeBanner
                 }
 
                 if let toast = snsToastMessage {
@@ -453,11 +449,11 @@ extension ContentView {
         }
     }
 
-    private var apiKeyNoticeBanner: some View {
+    private var reducedAccuracyNoticeBanner: some View {
         HStack(spacing: 8) {
-            Image(systemName: "map.fill")
+            Image(systemName: "location.slash.circle.fill")
                 .foregroundStyle(.orange)
-            Text("開発用表示: Config/Secrets.xcconfig に Google Maps APIキーを設定すると SDK 描画に切り替わります")
+            Text("「正確な位置情報」がオフのため、事故多発地点への接近警告は動作しません（設定アプリ > プライバシー > 位置情報 で変更できます）。")
                 .font(.caption2)
                 .foregroundStyle(.primary)
             Spacer()

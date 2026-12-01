@@ -306,7 +306,7 @@ struct BugReportDraft: Equatable, Codable, Sendable {
 
         if includeDiagnostics {
             let yearStr = filter.yearFilter.displayText(latestYear: AccidentFilter.defaultReferenceYear)
-            let mapEngine = isGoogleMapsConfigured ? "Google Maps SDK" : "MapKit互換モード"
+            let mapEngine = "MapKit"
             lines.append(contentsOf: [
                 "",
                 "--- 自動診断情報 ---",
