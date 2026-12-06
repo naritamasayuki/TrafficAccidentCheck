@@ -256,6 +256,7 @@ struct FilterSheet: View {
     @Binding var isBackgroundModeEnabled: Bool
     var latestYear: UInt16 = AccidentFilter.defaultReferenceYear
     var availableYears: [UInt16] = []
+    var significantYears: [UInt16] = []
     let onJumpToCoordinate: (CLLocationCoordinate2D, String) -> Void
     let onSimulateHotspotAlert: () -> Void
     var onOpenBugReport: (() -> Void)?
@@ -337,7 +338,7 @@ struct FilterSheet: View {
 
                 Section("公式オープンデータの絞り込み") {
                     Picker("発生年", selection: $filter.yearFilter) {
-                        Text(YearFilter.recentThreeYears.displayText(latestYear: latestYear))
+                        Text(YearFilter.recentThreeYears.displayText(latestYear: latestYear, coveredYears: significantYears))
                             .tag(YearFilter.recentThreeYears)
                         Text(YearFilter.all.displayText(latestYear: latestYear))
                             .tag(YearFilter.all)

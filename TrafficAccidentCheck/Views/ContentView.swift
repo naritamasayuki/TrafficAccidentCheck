@@ -123,6 +123,7 @@ struct ContentView: View {
                 isBackgroundModeEnabled: $locationManager.isBackgroundModeEnabled,
                 latestYear: dataStore.latestYear,
                 availableYears: dataStore.availableYears,
+                significantYears: dataStore.significantYears,
                 onJumpToCoordinate: { coord, _ in
                     locationManager.isFollowingUser = false
                     jumpToCoordinate(coord)
@@ -160,7 +161,7 @@ struct ContentView: View {
                 SafetyReportShareSheet(
                     locationTitle: defaultTitle,
                     assessment: assessment,
-                    periodLabel: filter.yearFilter.displayText(latestYear: dataStore.latestYear)
+                    periodLabel: filter.yearFilter.displayText(latestYear: dataStore.latestYear, coveredYears: dataStore.significantYears)
                 )
             }
         }
@@ -664,7 +665,8 @@ extension ContentView {
                 center: targetCoord,
                 accidentsInRadius: nearbyRecords,
                 allSNSReports: visibleSNS,
-                radiusMeters: radius
+                radiusMeters: radius,
+                yearsCovered: max(1, store.significantYears.count)
             )
 
             await MainActor.run {

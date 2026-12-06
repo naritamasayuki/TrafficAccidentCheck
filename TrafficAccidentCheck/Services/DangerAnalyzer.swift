@@ -118,12 +118,29 @@ struct AccidentHotspot: Identifiable, Equatable, Sendable {
 
 /// 事故統計およびSNS速報から周辺の危険度と事故多発ホットスポットを算出するアナライザー。
 enum DangerAnalyzer {
+    /// この密度（件/km²/年）で100点になる
+    static let saturationDensityPerKm2PerYear = 400.0
+    /// 小さい半径で1件の偶然が過大評価されないよう、面積の下限を半径300m相当にする
+    static let minimumEffectiveRadiusMeters = 300.0
+
+    /// 事故密度スコア（0〜100）。死亡事故は1件を計11件分として数える。
+    static func densityScore(total: Int, fatal: Int, radiusMeters: Double, yearsCovered: Int) -> Int {
+        guard total > 0, radiusMeters > 0 else { return 0 }
+        let effectiveRadius = max(radiusMeters, minimumEffectiveRadiusMeters)
+        let areaKm2 = Double.pi * effectiveRadius * effectiveRadius / 1_000_000
+        let weighted = Double(total + fatal * 10)
+        let density = weighted / areaKm2 / Double(max(1, yearsCovered))
+        let normalized = log1p(density) / log1p(saturationDensityPerKm2PerYear)
+        return min(100, max(0, Int((normalized * 100).rounded())))
+    }
+
     /// 指定座標から半径 `radiusMeters` 以内の事故とSNS速報を集計し、危険度診断結果を返す。
     static func evaluate(
         center: CLLocationCoordinate2D,
         accidentsInRadius: [AccidentRecord],
         allSNSReports: [SNSAccidentReport],
         radiusMeters: Double = 100.0,
+        yearsCovered: Int = 1,
         referenceDate: Date = Date(),
         calendar: Calendar = .current
     ) -> AreaDangerAssessment {
@@ -138,11 +155,7 @@ enum DangerAnalyzer {
             return loc.distance(from: centerLocation) <= radiusMeters * 2.0
         }.count
 
-        // スコア計算: 公式データのみで算出（100m基準: 負傷1件=2点, 死亡1件=25点）。半径が100mより大きい場合は面積比の平方根で緩やかに正規化する
-        let baseScore = Double(total * 2 + fatalCount * 25)
-        let radiusFactor = radiusMeters > 100.0 ? sqrt(100.0 / radiusMeters) : 1.0
-        let rawScore = Int((baseScore * radiusFactor).rounded())
-        let score = min(100, max(0, rawScore))
+        let score = densityScore(total: total, fatal: fatalCount, radiusMeters: radiusMeters, yearsCovered: yearsCovered)
 
         let level: DangerLevel
         switch score {

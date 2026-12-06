@@ -11165,6 +11165,35 @@
           }
         }
       }
+    },
+    "直近のデータ（%d〜%d年）": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直近のデータ（%d〜%d年）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent Data (%d–%d)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "近期数据（%d–%d年）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "近期資料（%d–%d年）"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

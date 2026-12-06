@@ -51,6 +51,40 @@ final class AccidentDataStore: @unchecked Sendable {
     let latestYear: UInt16
     /// 収録データ内に存在する発生年の一覧（降順）
     let availableYears: [UInt16]
+    /// 件数が最多年の10%以上ある年（降順）。一部しか収録されていない年を除く
+    let significantYears: [UInt16]
+    /// 0.01°（= E6 で 10,000）メッシュ → レコード番号 の索引
+    private let cellIndex: [Int64: [Int32]]
+    private static let cellSizeE6: Int64 = 10_000
+
+    /// E6 整数からセル番号を求める（負の座標でも floor になるようにする）
+    @inline(__always)
+    private static func bucketE6(_ e6: Int32) -> Int64 {
+        let v = Int64(e6)
+        return v >= 0 ? v / cellSizeE6 : (v - (cellSizeE6 - 1)) / cellSizeE6
+    }
+
+    @inline(__always)
+    private static func cellKey(latBucket: Int64, lonBucket: Int64) -> Int64 {
+        (latBucket << 32) | (lonBucket & 0xFFFF_FFFF)
+    }
+
+    /// E6 範囲にかかるセルのレコード番号（昇順）。セル数が多すぎる広域表示では nil（全件走査）
+    private func candidateIndices(minLatE6: Int32, maxLatE6: Int32, minLonE6: Int32, maxLonE6: Int32) -> [Int]? {
+        let la0 = Self.bucketE6(minLatE6), la1 = Self.bucketE6(maxLatE6)
+        let lo0 = Self.bucketE6(minLonE6), lo1 = Self.bucketE6(maxLonE6)
+        guard la1 >= la0, lo1 >= lo0, (la1 - la0 + 1) * (lo1 - lo0 + 1) <= 400 else { return nil }
+        var result: [Int] = []
+        for la in la0...la1 {
+            for lo in lo0...lo1 {
+                if let ids = cellIndex[Self.cellKey(latBucket: la, lonBucket: lo)] {
+                    result.append(contentsOf: ids.lazy.map { Int($0) })
+                }
+            }
+        }
+        result.sort() // 従来の走査順（間引きの結果）と同じにする
+        return result
+    }
 
     /// バンドル内の `accidents.bin` から初期化する。失敗時はエラーログを記録して空ストアにフォールバック可能。
     convenience init(resourceName: String = "accidents", fileExtension: String = "bin", bundle: Bundle = .main) throws {
@@ -114,7 +148,9 @@ final class AccidentDataStore: @unchecked Sendable {
         self.totalCount = rawCount
 
         var yearSet: Set<UInt16> = []
+        var yearCounts: [UInt16: Int] = [:]
         var maxYear: UInt16 = 0
+        var index: [Int64: [Int32]] = [:]
         data.withUnsafeBytes { rawBuffer in
             guard let base = rawBuffer.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
             for idx in 0..<rawCount {
@@ -122,11 +158,20 @@ final class AccidentDataStore: @unchecked Sendable {
                 let year = UInt16(ptr[8]) | (UInt16(ptr[9]) << 8)
                 if year > 0 {
                     yearSet.insert(year)
+                    yearCounts[year, default: 0] += 1
                     if year > maxYear { maxYear = year }
                 }
+                let key = Self.cellKey(
+                    latBucket: Self.bucketE6(Self.readInt32LE(ptr: ptr, offset: 0)),
+                    lonBucket: Self.bucketE6(Self.readInt32LE(ptr: ptr, offset: 4))
+                )
+                index[key, default: []].append(Int32(idx))
             }
         }
+        self.cellIndex = index
         self.availableYears = yearSet.sorted(by: >)
+        let maxYearCount = yearCounts.values.max() ?? 0
+        self.significantYears = yearCounts.filter { $0.value * 10 >= maxYearCount }.keys.sorted(by: >)
         self.latestYear = maxYear > 0 ? maxYear : AccidentFilter.defaultReferenceYear
         AppLogger.data.info("事故データストア初期化完了: 総件数 \(rawCount) 件 (最新年: \(self.latestYear))")
     }
@@ -136,6 +181,8 @@ final class AccidentDataStore: @unchecked Sendable {
         self.totalCount = 0
         self.latestYear = AccidentFilter.defaultReferenceYear
         self.availableYears = []
+        self.significantYears = []
+        self.cellIndex = [:]
     }
 
     /// 空のフォールバック用ストアを安全に生成する（強制アンラップ不使用）。
@@ -177,17 +224,19 @@ final class AccidentDataStore: @unchecked Sendable {
             var matchedIndices: [Int] = []
             matchedIndices.reserveCapacity(min(totalCount, 4096))
 
-            for idx in 0..<totalCount {
+            func matches(_ idx: Int) -> Bool {
                 let ptr = base.advanced(by: Self.headerSize + idx * Self.recordSize)
                 let latE6 = Self.readInt32LE(ptr: ptr, offset: 0)
-                if latE6 < minLatE6 || latE6 > maxLatE6 { continue }
+                if latE6 < minLatE6 || latE6 > maxLatE6 { return false }
                 let lonE6 = Self.readInt32LE(ptr: ptr, offset: 4)
-                if lonE6 < minLonE6 || lonE6 > maxLonE6 { continue }
-
-                if !Self.matchesFilterRaw(ptr: ptr, filter: filter, latestYear: latestYear) {
-                    continue
-                }
-                matchedIndices.append(idx)
+                if lonE6 < minLonE6 || lonE6 > maxLonE6 { return false }
+                return Self.matchesFilterRaw(ptr: ptr, filter: filter, latestYear: latestYear, coveredYears: significantYears)
+            }
+            if let candidates = candidateIndices(minLatE6: minLatE6, maxLatE6: maxLatE6,
+                                                 minLonE6: minLonE6, maxLonE6: maxLonE6) {
+                for idx in candidates where matches(idx) { matchedIndices.append(idx) }
+            } else {
+                for idx in 0..<totalCount where matches(idx) { matchedIndices.append(idx) }
             }
 
             let totalMatched = matchedIndices.count
@@ -269,9 +318,9 @@ final class AccidentDataStore: @unchecked Sendable {
     // MARK: - Private Binary Helpers
 
     @inline(__always)
-    private static func matchesFilterRaw(ptr: UnsafePointer<UInt8>, filter: AccidentFilter, latestYear: UInt16) -> Bool {
+    private static func matchesFilterRaw(ptr: UnsafePointer<UInt8>, filter: AccidentFilter, latestYear: UInt16, coveredYears: [UInt16]) -> Bool {
         let year = UInt16(ptr[8]) | (UInt16(ptr[9]) << 8)
-        if !filter.yearFilter.matches(year: year, latestYear: latestYear) {
+        if !filter.yearFilter.matches(year: year, latestYear: latestYear, coveredYears: coveredYears) {
             return false
         }
         let isFatal = (ptr[14] == 1 || ptr[15] > 0)

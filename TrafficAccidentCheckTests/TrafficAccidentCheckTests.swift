@@ -704,4 +704,90 @@ final class TrafficAccidentCheckTests: XCTestCase {
             injuryBCode: 4
         )
     }
+
+    // MARK: - 14. 密度スコア正規化・グリッド索引境界一致テスト
+
+    func testDensityScoreIsNormalizedByAreaAndYears() {
+        // 300m圏に36件 ≒ 500m圏に100件（面積比 0.36）なら同じスコア
+        let s300 = DangerAnalyzer.densityScore(total: 36, fatal: 0, radiusMeters: 300, yearsCovered: 2)
+        let s500 = DangerAnalyzer.densityScore(total: 100, fatal: 0, radiusMeters: 500, yearsCovered: 2)
+        XCTAssertLessThanOrEqual(abs(s300 - s500), 1)
+        // 下限面積より小さい半径は300mと同じ扱い
+        XCTAssertEqual(
+            DangerAnalyzer.densityScore(total: 4, fatal: 0, radiusMeters: 100, yearsCovered: 2),
+            DangerAnalyzer.densityScore(total: 4, fatal: 0, radiusMeters: 300, yearsCovered: 2)
+        )
+        // 半径100mで負傷1件（2年分）だけなら「中（注意）」未満
+        XCTAssertLessThan(DangerAnalyzer.densityScore(total: 1, fatal: 0, radiusMeters: 100, yearsCovered: 2), 40)
+        // 都市部500m圏でも上限100に張り付かない
+        XCTAssertLessThan(DangerAnalyzer.densityScore(total: 215, fatal: 1, radiusMeters: 500, yearsCovered: 2), 100)
+        XCTAssertEqual(DangerAnalyzer.densityScore(total: 0, fatal: 0, radiusMeters: 500, yearsCovered: 2), 0)
+        XCTAssertGreaterThan(
+            DangerAnalyzer.densityScore(total: 10, fatal: 1, radiusMeters: 500, yearsCovered: 2),
+            DangerAnalyzer.densityScore(total: 10, fatal: 0, radiusMeters: 500, yearsCovered: 2)
+        )
+        XCTAssertLessThan(
+            DangerAnalyzer.densityScore(total: 100, fatal: 0, radiusMeters: 500, yearsCovered: 2),
+            DangerAnalyzer.densityScore(total: 100, fatal: 0, radiusMeters: 500, yearsCovered: 1)
+        )
+    }
+
+    private typealias TestPoint = (lat: Double, lon: Double, year: UInt16, fatal: Bool)
+
+    private func makeStoreBlob(_ points: [TestPoint]) -> Data {
+        var blob = Data([0x54, 0x41, 0x43, 0x44]) // "TACD"
+        func appendLE<T: FixedWidthInteger>(_ value: T) {
+            withUnsafeBytes(of: value.littleEndian) { blob.append(contentsOf: $0) }
+        }
+        appendLE(UInt32(1))
+        appendLE(UInt32(points.count))
+        appendLE(UInt32(0))
+        for p in points {
+            appendLE(Int32((p.lat * 1_000_000).rounded()))
+            appendLE(Int32((p.lon * 1_000_000).rounded()))
+            appendLE(p.year)
+            let tail: [UInt8] = [1, 1, 12, 0, p.fatal ? 1 : 2, p.fatal ? 1 : 0, 1, 1, 12, 1, 1,
+                                 1, 21, 1, 3, 3, 3, 35, 45, 30, 2, 4]
+            blob.append(contentsOf: tail)
+        }
+        return blob
+    }
+
+    func testGridIndexQueryMatchesBruteForce() throws {
+        let points: [TestPoint] = (0..<40).map { i in
+            let lat = 35.675 + Double(i) * 0.0005
+            let lon = 139.765 + Double(i % 7) * 0.001
+            return (lat: lat, lon: lon, year: UInt16(2025), fatal: i % 9 == 0)
+        }
+        let store = try AccidentDataStore(data: makeStoreBlob(points))
+        let box = CoordinateBoundingBox(
+            minLatitude: 35.6792,
+            maxLatitude: 35.6858,
+            minLongitude: 139.7662,
+            maxLongitude: 139.7698
+        )
+        let (records, total) = store.queryRecords(in: box, filter: AccidentFilter())
+        let expected: [Int] = points.enumerated()
+            .filter { box.contains(latitude: $0.element.lat, longitude: $0.element.lon) }
+            .map { $0.offset }
+        XCTAssertEqual(total, expected.count)
+        XCTAssertEqual(records.map { $0.id }, expected)
+    }
+
+    func testGridIndexIncludesPointOnCellBoundaryLikeBruteForce() throws {
+        let points: [TestPoint] = [
+            (lat: 35.69, lon: 139.765, year: 2025, fatal: false),
+            (lat: 35.68, lon: 139.765, year: 2025, fatal: false),
+            (lat: 35.60, lon: 139.77, year: 2025, fatal: false)
+        ]
+        let store = try AccidentDataStore(data: makeStoreBlob(points))
+        let box = CoordinateBoundingBox(
+            minLatitude: 35.5,
+            maxLatitude: 35.6999,
+            minLongitude: 139.76,
+            maxLongitude: 139.7699996
+        )
+        let ids = store.queryRecords(in: box, filter: AccidentFilter()).records.map { $0.id }
+        XCTAssertEqual(ids, [0, 1, 2])
+    }
 }

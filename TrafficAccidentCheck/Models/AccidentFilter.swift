@@ -80,12 +80,13 @@ enum YearFilter: Equatable, Hashable, Codable, Sendable {
     /// 特定の1年
     case specific(UInt16)
 
-    /// 指定された最新年を基準に表示用ラベルを返す。
-    func displayText(latestYear: UInt16) -> String {
+    /// 指定された最新年・収録年を基準に表示用ラベルを返す。
+    func displayText(latestYear: UInt16, coveredYears: [UInt16] = []) -> String {
         switch self {
         case .recentThreeYears:
             let startYear = latestYear >= 2 ? latestYear - 2 : latestYear
-            return L10n.format("直近3年（%d〜%d年）", Int(startYear), Int(latestYear))
+            let fromYear = coveredYears.filter { $0 >= startYear && $0 <= latestYear }.min() ?? startYear
+            return L10n.format("直近のデータ（%d〜%d年）", Int(fromYear), Int(latestYear))
         case .all:
             return L10n.tr("すべて（全期間）")
         case .specific(let year):
@@ -94,11 +95,12 @@ enum YearFilter: Equatable, Hashable, Codable, Sendable {
     }
 
     /// 指定された年がこのフィルタ条件に合致するか判定する。
-    func matches(year: UInt16, latestYear: UInt16) -> Bool {
+    func matches(year: UInt16, latestYear: UInt16, coveredYears: [UInt16] = []) -> Bool {
         switch self {
         case .recentThreeYears:
             let minYear = latestYear >= 2 ? latestYear - 2 : 0
-            return year >= minYear && year <= latestYear
+            guard year >= minYear && year <= latestYear else { return false }
+            return coveredYears.isEmpty || coveredYears.contains(year)
         case .all:
             return true
         case .specific(let target):
