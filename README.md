@@ -1,15 +1,14 @@
-# 交通事故チェックアプリ (iOS / SwiftUI + Google Maps SDK)
+# 交通事故チェックアプリ (iOS / SwiftUI + MapKit)
 
-過去の交通事故統計（警察庁オープンデータ・全国約57.8万件）と、SNS・速報から抽出した最新データ（出典をSNS・未確認と明記）を Google マップ上に重ねて表示し、現在地周辺の危険度判定や事故多発地点への接近通知を行う iOS アプリです。
+過去の交通事故統計（警察庁オープンデータ・全国約57.8万件）と、SNS・速報から抽出した最新データ（出典をSNS・未確認と明記）を MapKit 地図上に重ねて表示し、現在地・地図中心周辺の危険度判定や事故多発地点への接近通知を行う iOS アプリです。
 
 ---
 
 ## 主な機能
 
-1. **過去の交通事故マップ表示（ピン・クラスタリング / ヒートマップ切替）**
+1. **過去の交通事故マップ表示（ピン / ヒートマップ切替）**
    - 警察庁「交通事故統計情報のオープンデータ」（2024年・2025年本票、計 577,915 件）を32バイト固定長バイナリ（`accidents.bin`）として同梱し、メモリマップドI/O（`.mappedIfSafe`）で高速検索・描画します。
-   - Google 公式の [`google-maps-ios-utils`](https://github.com/googlemaps/google-maps-ios-utils) によるマーカークラスタリング（`GMUClusterManager`）とヒートマップ（`GMUHeatmapTileLayer`）に対応しています。
-   - **APIキー未設定時の自動フォールバック**: `Config/Secrets.xcconfig` に Google Maps API キーを設定する前でもクラッシュせず、自動的に互換マップ（MapKit）で全機能を動作確認できます。
+   - 標準の Apple MapKit を用いて、軽量かつ高精細に事故地点ピンとヒートマップを表示します。
 
 2. **最新データのSNS・速報表示（無料データソース活用・出典明記）**
    - 有料APIを一切使わず、無料の公開データソース（**Mastodon 公開ハッシュタグタイムライン `#交通事故`** および **Google ニュース RSS**）から最新の事故投稿・速報を取得し、**国土地理院の無料住所検索API**（`https://msearch.gsi.go.jp/address-search/AddressSearch`）で緯度経度に変換します。
@@ -31,24 +30,23 @@
 
 ## セットアップ手順
 
-### 1. Google Maps API キー ＆ Google AdMob ID の設定（任意）
+### 1. Google AdMob ID の設定（任意）
 
-APIキーや広告IDはソースコードに直接記述せず、Git管理外の `Config/Secrets.xcconfig` で管理します。
+広告 ID はソースコードに直接記述せず、Git 管理外の `Config/Secrets.xcconfig` で管理します。
 
 ```bash
 cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig
 ```
 
-`Config/Secrets.xcconfig` を開き、以下のキー・IDを設定してください。
+`Config/Secrets.xcconfig` を開き、以下のキー・ID を設定してください。
 
 ```xcconfig
-GOOGLE_MAPS_API_KEY = AIzaSy...
 ADMOB_APP_ID = ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY
 ADMOB_BANNER_UNIT_ID = ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ
+ADMOB_INTERSTITIAL_UNIT_ID = ca-app-pub-XXXXXXXXXXXXXXXX/WWWWWWWWWW
 ```
 
 > **補足**:
-> - Google Maps API キーを設定しない場合でも、アプリは自動的に MapKit 互換モードで起動し、全機能を確認できます。
 > - AdMob ID を設定しない場合（または `DEBUG` ビルド時）は、自己クリックによる規約違反やクラッシュを防ぐため、自動的に **Google 公式のテスト広告 ID** が適用されます。
 
 ### 2. データ更新スクリプト（無料データソース）

@@ -7019,35 +7019,6 @@
         }
       }
     },
-    "開発用表示: Config/Secrets.xcconfig に Google Maps APIキーを設定すると SDK 描画に切り替わります": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開発用表示: Config/Secrets.xcconfig に Google Maps APIキーを設定すると SDK 描画に切り替わります"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dev Mode: Add Google Maps API key in Config/Secrets.xcconfig to enable Google Maps SDK."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开发模式提示：在 Config/Secrets.xcconfig 中设置 Google Maps API 密钥即可切换为 SDK 渲染。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開發模式提示：在 Config/Secrets.xcconfig 中設定 Google Maps API 金鑰即可切換為 SDK 渲染。"
-          }
-        }
-      }
-    },
     "雨": {
       "extractionState": "manual",
       "localizations": {
@@ -11133,6 +11104,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "由於未開啟「準確位置」，事故多發地點接近提醒無法運作（可在 設定 > 隱私權與安全性 > 定位服務 中變更）。"
+          }
+        }
+      }
+    },
+    "広告": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "広告"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advertising"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "广告"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "廣告"
+          }
+        }
+      }
+    },
+    "広告のプライバシー設定（同意の変更）": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "広告のプライバシー設定（同意の変更）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ad Privacy Settings (Manage Consent)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "广告隐私设置（更改同意）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "廣告隱私設定（變更同意）"
           }
         }
       }

@@ -11,6 +11,8 @@ final class AdMobService: ObservableObject {
     static let shared = AdMobService()
 
     @Published private(set) var isInitialized = false
+    /// UMP のプライバシーオプション（同意の変更）の入口を表示する必要があるか（EEA/UK など）
+    @Published private(set) var isPrivacyOptionsRequired = false
     private var isRunningAdFlow = false
     private var isStartingSDK = false
     private var hasCompletedAdFlow = false
@@ -85,7 +87,31 @@ final class AdMobService: ObservableObject {
         } catch {
             AppLogger.logError(AppLogger.ad, context: "UMP同意情報更新・フォーム表示エラー（続行）", error: error)
         }
+        isPrivacyOptionsRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
         return ConsentInformation.shared.canRequestAds
+    }
+
+    /// 設定画面から UMP のプライバシーオプション（同意の変更）フォームを表示する。
+    func presentPrivacyOptionsForm() async {
+        guard let rootVC = Self.findTopViewController() else { return }
+        do {
+            try await ConsentForm.presentPrivacyOptionsForm(from: rootVC)
+        } catch {
+            AppLogger.logError(AppLogger.ad, context: "UMPプライバシーオプション表示エラー", error: error)
+        }
+        isPrivacyOptionsRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
+        if ConsentInformation.shared.canRequestAds {
+            initializeIfNeeded()
+        }
+    }
+
+    /// シートを表示中でもその上に出せるよう、最前面の ViewController を返す。
+    private static func findTopViewController() -> UIViewController? {
+        var top = findKeyRootViewController()
+        while let presented = top?.presentedViewController {
+            top = presented
+        }
+        return top
     }
 
     /// Info.plist の `GADApplicationIdentifier` を検証した上で Google Mobile Ads SDK を安全に初期化する。

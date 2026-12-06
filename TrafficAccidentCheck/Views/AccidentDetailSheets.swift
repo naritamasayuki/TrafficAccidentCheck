@@ -259,6 +259,7 @@ struct FilterSheet: View {
     let onJumpToCoordinate: (CLLocationCoordinate2D, String) -> Void
     let onSimulateHotspotAlert: () -> Void
     var onOpenBugReport: (() -> Void)?
+    @ObservedObject private var adService = AdMobService.shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var isShowingFirstResetAlert = false
@@ -456,6 +457,16 @@ struct FilterSheet: View {
                         isShowingFirstResetAlert = true
                     } label: {
                         Label("絞り込み条件をリセット", systemImage: "arrow.counterclockwise")
+                    }
+                }
+
+                if adService.isPrivacyOptionsRequired {
+                    Section("広告") {
+                        Button {
+                            Task { await adService.presentPrivacyOptionsForm() }
+                        } label: {
+                            Label("広告のプライバシー設定（同意の変更）", systemImage: "hand.raised.fill")
+                        }
                     }
                 }
 

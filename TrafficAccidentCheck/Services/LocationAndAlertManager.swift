@@ -30,7 +30,9 @@ final class LocationAndAlertManager: NSObject, ObservableObject {
     /// 「おおよその位置情報」のため接近警告が使えない状態か（UI で注意書きを出す）
     @Published private(set) var isReducedAccuracy = false
     /// 接近判定に使ってよい直近の測位（精度・鮮度を満たしたもの）
-    private var lastReliableCoordinate: CLLocationCoordinate2D?
+    private var lastReliableFix: (coordinate: CLLocationCoordinate2D, at: Date)?
+    /// 直近の信頼できる測位をこの秒数まで接近判定に使う
+    private let reliableFixMaxAge: TimeInterval = 30
     /// 位置情報権限が拒否または制限されているかどうか
     var isLocationDeniedOrRestricted: Bool {
         authorizationStatus == .denied || authorizationStatus == .restricted
@@ -159,6 +161,9 @@ final class LocationAndAlertManager: NSObject, ObservableObject {
 
     private func updateAccuracyAuthorization() {
         isReducedAccuracy = locationManager.accuracyAuthorization == .reducedAccuracy
+        if isReducedAccuracy {
+            lastReliableFix = nil // 「おおよその位置情報」に切り替えた後は、以前の正確な位置で判定しない
+        }
     }
 
     nonisolated static func isUsableFix(
@@ -187,7 +192,7 @@ final class LocationAndAlertManager: NSObject, ObservableObject {
         self.hasInitialLocationFix = true
         self.locationUpdateCount += 1
         guard isReliableFix else { return } // 古い・低精度の位置は地図表示にだけ使う
-        lastReliableCoordinate = coord
+        lastReliableFix = (coordinate: coord, at: Date())
         evaluateProximity(at: coord)
     }
 
@@ -205,8 +210,8 @@ final class LocationAndAlertManager: NSObject, ObservableObject {
     /// 監視対象の事故多発ホットスポット一覧を更新し、現在地との距離を即時評価する。
     func updateMonitoredHotspots(_ hotspots: [AccidentHotspot]) {
         self.monitoredHotspots = hotspots
-        if let current = lastReliableCoordinate {
-            evaluateProximity(at: current)
+        if let fix = lastReliableFix, Date().timeIntervalSince(fix.at) <= reliableFixMaxAge {
+            evaluateProximity(at: fix.coordinate)
         }
     }
 
