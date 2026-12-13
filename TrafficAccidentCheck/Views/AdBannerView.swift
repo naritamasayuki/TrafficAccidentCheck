@@ -11,11 +11,15 @@ final class AdMobService: ObservableObject {
     static let shared = AdMobService()
 
     @Published private(set) var isInitialized = false
+    /// UMP の同意状態に基づき広告リクエストが許可されているか
+    @Published private(set) var canRequestAds = ConsentInformation.shared.canRequestAds
     /// UMP のプライバシーオプション（同意の変更）の入口を表示する必要があるか（EEA/UK など）
     @Published private(set) var isPrivacyOptionsRequired = false
     private var isRunningAdFlow = false
     private var isStartingSDK = false
     private var hasCompletedAdFlow = false
+    private var hasScheduledLocationFallback = false
+    private let createdAt = Date()
     let configuration: AdMobConfiguration
 
     // 控えめなインタースティシャル広告管理（頻度制限・クールダウン付き）
@@ -33,16 +37,28 @@ final class AdMobService: ObservableObject {
     /// 位置情報権限が確定し、かつアプリがアクティブな状態で UMP → ATT → AdMob SDK 初期化を順番に実行する。
     func startAdFlowAfterActive() {
         guard !hasCompletedAdFlow else {
-            if ConsentInformation.shared.canRequestAds {
+            let allowed = ConsentInformation.shared.canRequestAds
+            canRequestAds = allowed
+            if allowed {
                 initializeIfNeeded()
+            } else {
+                interstitialAd = nil
             }
             return
         }
         guard !isRunningAdFlow else { return }
 
-        // 起動直後に位置情報ダイアログとATT/UMPダイアログが衝突するのを防ぐ
+        // 起動直後に位置情報ダイアログとATT/UMPダイアログが衝突するのを防ぐ（15秒以上未決定ならフォールバックで進行）
         let locStatus = CLLocationManager().authorizationStatus
-        guard locStatus != .notDetermined else {
+        if locStatus == .notDetermined && Date().timeIntervalSince(createdAt) < 15 {
+            if !hasScheduledLocationFallback {
+                hasScheduledLocationFallback = true
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 15_500_000_000)
+                    guard !self.hasCompletedAdFlow else { return }
+                    self.startAdFlowAfterActive()
+                }
+            }
             return
         }
 
@@ -54,7 +70,7 @@ final class AdMobService: ObservableObject {
             try? await Task.sleep(nanoseconds: 600_000_000)
             guard UIApplication.shared.applicationState != .background else { return }
 
-            let canRequestAds = await requestUMPConsentIfNeeded()
+            let canRequest = await requestUMPConsentIfNeeded()
             guard UIApplication.shared.applicationState != .background else { return }
 
             // ダイアログ閉鎖直後は一時的に .inactive の場合があるため、短時間だけ .active 復帰を待つ
@@ -68,9 +84,11 @@ final class AdMobService: ObservableObject {
                 AppLogger.ad.info("ATTトラッキング許可ステータス更新: \(String(describing: newStatus.rawValue))")
             }
             self.hasCompletedAdFlow = true
-            if canRequestAds {
+            self.canRequestAds = canRequest
+            if canRequest {
                 self.initializeIfNeeded()
             } else {
+                self.interstitialAd = nil
                 AppLogger.ad.notice("UMP の同意が得られていないため、広告SDKを初期化しません")
             }
         }
@@ -88,7 +106,9 @@ final class AdMobService: ObservableObject {
             AppLogger.logError(AppLogger.ad, context: "UMP同意情報更新・フォーム表示エラー（続行）", error: error)
         }
         isPrivacyOptionsRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
-        return ConsentInformation.shared.canRequestAds
+        let allowed = ConsentInformation.shared.canRequestAds
+        canRequestAds = allowed
+        return allowed
     }
 
     /// 設定画面から UMP のプライバシーオプション（同意の変更）フォームを表示する。
@@ -100,8 +120,12 @@ final class AdMobService: ObservableObject {
             AppLogger.logError(AppLogger.ad, context: "UMPプライバシーオプション表示エラー", error: error)
         }
         isPrivacyOptionsRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
-        if ConsentInformation.shared.canRequestAds {
+        let allowed = ConsentInformation.shared.canRequestAds
+        canRequestAds = allowed
+        if allowed {
             initializeIfNeeded()
+        } else {
+            interstitialAd = nil
         }
     }
 
@@ -140,7 +164,7 @@ final class AdMobService: ObservableObject {
 
     /// インタースティシャル広告をバックグラウンドで事前読み込みする（失敗時もアプリ動作を妨げない）。
     func loadInterstitialIfNeeded() {
-        guard isInitialized, interstitialAd == nil, !isLoadingInterstitial else { return }
+        guard isInitialized, canRequestAds, interstitialAd == nil, !isLoadingInterstitial else { return }
         isLoadingInterstitial = true
         let unitID = configuration.interstitialUnitID
 
@@ -159,7 +183,7 @@ final class AdMobService: ObservableObject {
     /// 診断や地点移動などの区切りアクションを記録し、頻度条件を満たした場合のみ控えめにインタースティシャル広告を表示する。
     /// 走行中（高速移動中）およびバックグラウンドモード中は安全のため表示を抑止する。
     func recordActionAndPresentInterstitialIfReady(isMovingFast: Bool = false, isBackgroundMode: Bool = false) {
-        guard !isMovingFast, !isBackgroundMode else { return }
+        guard canRequestAds, !isMovingFast, !isBackgroundMode else { return }
         diagnosisActionCount += 1
         guard diagnosisActionCount % interstitialIntervalCount == 0 else { return }
 
@@ -203,6 +227,7 @@ final class AdMobService: ObservableObject {
 struct GADBannerRepresentableView: UIViewRepresentable {
     let adUnitID: String
     let width: CGFloat
+    let reloadTrigger: Int
     @Binding var isAdLoaded: Bool
     @Binding var loadErrorDescription: String?
 
@@ -216,6 +241,7 @@ struct GADBannerRepresentableView: UIViewRepresentable {
         bannerView.adUnitID = adUnitID
         bannerView.delegate = context.coordinator
         bannerView.rootViewController = Self.findRootViewController()
+        context.coordinator.lastReloadTrigger = reloadTrigger
         bannerView.load(Request())
         return bannerView
     }
@@ -229,7 +255,9 @@ struct GADBannerRepresentableView: UIViewRepresentable {
         if abs(bannerView.adSize.size.width - targetWidth) > 8 {
             let newSize = largeAnchoredAdaptiveBanner(width: targetWidth)
             bannerView.adSize = newSize
-            bannerView.load(Request())
+            context.coordinator.resetAndReload(bannerView, trigger: reloadTrigger)
+        } else if reloadTrigger != context.coordinator.lastReloadTrigger && !isAdLoaded {
+            context.coordinator.resetAndReload(bannerView, trigger: reloadTrigger)
         }
     }
 
@@ -245,6 +273,7 @@ struct GADBannerRepresentableView: UIViewRepresentable {
 
     final class Coordinator: NSObject, BannerViewDelegate {
         var parent: GADBannerRepresentableView
+        var lastReloadTrigger: Int = 0
         private var retryCount = 0
         private let maxRetryCount = 3
         private var retryTask: Task<Void, Never>?
@@ -255,6 +284,15 @@ struct GADBannerRepresentableView: UIViewRepresentable {
 
         deinit {
             retryTask?.cancel()
+        }
+
+        @MainActor
+        func resetAndReload(_ bannerView: BannerView, trigger: Int) {
+            lastReloadTrigger = trigger
+            retryTask?.cancel()
+            retryTask = nil
+            retryCount = 0
+            bannerView.load(Request())
         }
 
         func bannerViewDidReceiveAd(_ bannerView: BannerView) {
@@ -292,9 +330,11 @@ struct GADBannerRepresentableView: UIViewRepresentable {
 /// オフライン時や広告取得エラー時もレイアウト崩れや強制終了を起こさず、控えめな枠を維持する。
 struct AdBannerContainerView: View {
     @ObservedObject private var adService = AdMobService.shared
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isAdLoaded = false
     @State private var loadErrorDescription: String?
     @State private var bannerHeight: CGFloat = 52
+    @State private var reloadTrigger = 0
 
     var body: some View {
         GeometryReader { proxy in
@@ -304,10 +344,11 @@ struct AdBannerContainerView: View {
             ZStack {
                 Color(.secondarySystemBackground)
 
-                if adService.isInitialized {
+                if adService.isInitialized && adService.canRequestAds {
                     GADBannerRepresentableView(
                         adUnitID: adService.configuration.bannerUnitID,
                         width: containerWidth,
+                        reloadTrigger: reloadTrigger,
                         isAdLoaded: $isAdLoaded,
                         loadErrorDescription: $loadErrorDescription
                     )
@@ -339,6 +380,11 @@ struct AdBannerContainerView: View {
         }
         .onAppear {
             adService.startAdFlowAfterActive()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active && adService.isInitialized && adService.canRequestAds && !isAdLoaded {
+                reloadTrigger += 1
+            }
         }
     }
 }
