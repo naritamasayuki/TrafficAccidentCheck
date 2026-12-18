@@ -1028,19 +1028,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Other"
+            "value": "More"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "其他"
+            "value": "更多"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "其他"
+            "value": "更多"
           }
         }
       }
@@ -7454,35 +7454,6 @@
         }
       }
     },
-    "周辺%@危険度: %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "周辺%@危険度: %@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risk (%@): %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "周边%@风险: %@"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "周邊%@風險: %@"
-          }
-        }
-      }
-    },
     "人身事故 %lld件（死亡 %lld件 / 夜間 %lld%%）": {
       "extractionState": "manual",
       "localizations": {
@@ -11191,6 +11162,412 @@
           "stringUnit": {
             "state": "translated",
             "value": "近期資料（%d–%d年）"
+          }
+        }
+      }
+    },
+    "周辺%@: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "周辺%1$@: %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Within %1$@: %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "周边%1$@：%2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "周邊%1$@：%2$@"
+          }
+        }
+      }
+    },
+    "現在地周辺の危険度診断や接近音声案内を利用するには、設定アプリから位置情報の利用を許可してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在地周辺の危険度診断や接近音声案内を利用するには、設定アプリから位置情報の利用を許可してください。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To use the risk check around your location and voice approach alerts, allow location access in the Settings app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如需使用当前位置周边的危险度诊断和接近语音提示，请在“设置”中允许使用位置信息。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如需使用目前位置周邊的危險度診斷及接近語音提示，請在「設定」中允許使用位置資訊。"
+          }
+        }
+      }
+    },
+    "アプリを開いたまま画面を消灯しても現在地を監視し、多発地点への接近を音声と通知でお知らせします（アプリを完全に終了した場合は動作しません）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを開いたまま画面を消灯しても現在地を監視し、多発地点への接近を音声と通知でお知らせします（アプリを完全に終了した場合は動作しません）。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keeps monitoring your location while the app stays open with the screen off, and alerts you by voice and notification when approaching accident hotspots (does not work if the app is fully closed)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在应用保持打开且屏幕关闭时继续监测当前位置，接近事故多发地点时以语音和通知提醒（完全退出应用后不会运行）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 App 保持開啟且螢幕關閉時持續監測目前位置，接近事故多發地點時以語音與通知提醒（完全結束 App 後不會運作）。"
+          }
+        }
+      }
+    },
+    "【公的機関との非提携に関する明記】\n本アプリは警察庁および国土地理院が公開しているオープンデータを加工して作成した独自の民間アプリケーションであり、警察庁・政府機関・自治体等を代表するものではなく、提携・承認関係もありません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "【公的機関との非提携に関する明記】\n本アプリは警察庁および国土地理院が公開しているオープンデータを加工して作成した独自の民間アプリケーションであり、警察庁・政府機関・自治体等を代表するものではなく、提携・承認関係もありません。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[No affiliation with public agencies]\nThis is an independent private app created by processing open data published by the National Police Agency and the Geospatial Information Authority of Japan. It does not represent, and is not affiliated with or endorsed by, the National Police Agency, any government agency, or any local government."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "【与公共机构无关联声明】\n本应用是对日本警察厅及国土地理院公开的开放数据进行加工后制作的独立民间应用，不代表警察厅、政府机关或地方自治体等，与其亦无合作或认可关系。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "【與公共機關無關聯聲明】\n本應用程式是將日本警察廳及國土地理院公開的開放資料加工後製作的獨立民間應用程式，不代表警察廳、政府機關或地方自治體等，與其亦無合作或認可關係。"
+          }
+        }
+      }
+    },
+    "スコアは半径%dm圏の事故密度で算出": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スコアは半径%dm圏の事故密度で算出"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Score is based on accident density within %dm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评分按半径%d米范围内的事故密度计算"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "評分依半徑%d公尺範圍內的事故密度計算"
+          }
+        }
+      }
+    },
+    "半径%@以内の危険度診断（スコアは半径%dm圏で算出）": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "半径%1$@以内の危険度診断（スコアは半径%2$dm圏で算出）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risk check within %1$@ (score based on %2$dm radius)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "半径%1$@以内的危险度诊断（评分按半径%2$d米范围计算）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "半徑%1$@以內的危險度診斷（評分依半徑%2$d公尺範圍計算）"
+          }
+        }
+      }
+    },
+    "事故データを読み込めないため危険度を表示できません": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事故データを読み込めないため危険度を表示できません"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risk level unavailable because the accident data could not be loaded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取事故数据，因此无法显示危险度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取事故資料，因此無法顯示危險度"
+          }
+        }
+      }
+    },
+    "半径%dm以内では公式事故記録は僅少ですが、周辺%dm圏では過去に%d件の人身事故が発生しています。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "半径%1$dm以内では公式事故記録は僅少ですが、周辺%2$dm圏では過去に%3$d件の人身事故が発生しています。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Few official accidents are recorded within %1$dm, though %3$d injury/fatal accidents have occurred within %2$dm."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "半径%1$d米以内官方事故记录较少，但周边%2$d米范围内过去曾发生%3$d起人身事故。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "半徑%1$d公尺以內官方事故紀錄較少，但周邊%2$d公尺範圍內過去曾發生%3$d起人身事故。"
+          }
+        }
+      }
+    },
+    "事故マップで確認 %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事故マップで確認 %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check on Traffic Accident Map %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在事故地图中查看 %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在事故地圖中查看 %@"
+          }
+        }
+      }
+    },
+    "死亡事故のみ（表示中）": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "死亡事故のみ（表示中）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fatal only (Active)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅死亡事故（显示中）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅死亡事故（顯示中）"
+          }
+        }
+      }
+    },
+    "最新集計年・周辺150m以内で%d件の人身事故（うち死亡%d件・最多: %@）が発生しています。速度を落として周囲を確認してください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新集計年・周辺150m以内で%1$d件の人身事故（うち死亡%2$d件・最多: %3$@）が発生しています。速度を落として周囲を確認してください。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the latest data year, %1$d injury/fatal accidents (%2$d fatal, most frequent: %3$@) occurred within 150m. Slow down and check your surroundings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在最新统计年，周边150米内发生了%1$d起人身事故（其中死亡%2$d起，最多：%3$@）。请减速并注意周围。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在最新統計年，周邊150公尺內發生了%1$d起人身事故（其中死亡%2$d起，最多：%3$@）。請減速並注意周圍。"
+          }
+        }
+      }
+    },
+    "要注意ポイントです。この先%dメートル付近、最新集計年で死亡事故を含む%d件の事故が発生しました。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要注意ポイントです。この先%1$dメートル付近、最新集計年で死亡事故を含む%2$d件の事故が発生しました。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High-risk point ahead. About %1$d meters ahead, %2$d accidents including fatal crashes occurred in the latest data year."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前方高风险点。前方约%1$d米处，最新统计年共发生%2$d起事故（含死亡事故）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前方高風險點。前方約%1$d公尺處，最新統計年共發生%2$d起事故（含死亡事故）。"
+          }
+        }
+      }
+    },
+    "要注意ポイントです。この先%dメートル付近、最新集計年で%d件の事故が発生しました。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要注意ポイントです。この先%1$dメートル付近、最新集計年で%2$d件の事故が発生しました。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High-risk point ahead. About %1$d meters ahead, %2$d accidents occurred in the latest data year."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前方高风险点。前方约%1$d米处，最新统计年共发生%2$d起事故。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前方高風險點。前方約%1$d公尺處，最新統計年共發生%2$d起事故。"
+          }
+        }
+      }
+    },
+    "この先%dメートル付近、事故多発地点です。最新集計年で%d件の事故が発生しました。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この先%1$dメートル付近、事故多発地点です。最新集計年で%2$d件の事故が発生しました。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accident hotspot about %1$d meters ahead. %2$d accidents occurred there in the latest data year."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前方约%1$d米处为事故多发点，最新统计年共发生%2$d起事故。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前方約%1$d公尺處為事故多發點，最新統計年共發生%2$d起事故。"
           }
         }
       }

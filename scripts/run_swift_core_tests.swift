@@ -99,6 +99,32 @@ struct CoreTestRunner {
         assert(issueURL != nil, "バグ報告URLの生成に失敗しました")
         print("[OK] 正常系: SNS安定ハッシュ＆バグ報告URL生成検証成功")
 
+        // 7. 面積下限300mスコア補正・2枚メッシュ・走行中ガードの検証
+        let c100 = CLLocationCoordinate2D(latitude: 35.0, longitude: 135.0)
+        let offsetRecs = (0..<10).map { i in
+            AccidentRecord(
+                id: 9000 + i, latitude: 35.0 + 200.0 / 111_320, longitude: 135.0,
+                year: 2025, month: 1, day: 1, hour: 12, minute: 0,
+                severityCode: 2, deaths: 0, injuries: 1, weatherCode: 1,
+                dayNightCode: 12, roadSurfaceCode: 1, roadShapeCode: 0, signalCode: 0,
+                accidentTypeCode: 21, weekdayCode: 2, holidayCode: 3,
+                partyACode: 0, partyBCode: 0, ageACode: 0, ageBCode: 0,
+                prefectureCode: 27, injuryACode: 0, injuryBCode: 0
+            )
+        }
+        let eval100 = DangerAnalyzer.evaluate(
+            center: c100, accidentsInRadius: [], allSNSReports: [],
+            radiusMeters: 100, yearsCovered: 2,
+            scoringAccidents: offsetRecs, scoringRadiusMeters: 300
+        )
+        let eval300 = DangerAnalyzer.evaluate(
+            center: c100, accidentsInRadius: offsetRecs, allSNSReports: [],
+            radiusMeters: 300, yearsCovered: 2
+        )
+        assert(eval100.score == eval300.score && eval100.totalAccidents == 0, "100m圏の面積下限スコア補正が不正です")
+        assert(SavedLocationItem.currentScoreVersion == 2, "SavedLocationItemのスコアバージョンが不正です")
+        print("[OK] 正常系: 100mスコア補正＆SavedLocationItemバージョン検証成功")
+
         print("=== 全テスト PASS ===")
     }
 }

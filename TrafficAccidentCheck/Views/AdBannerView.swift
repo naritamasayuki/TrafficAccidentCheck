@@ -19,16 +19,20 @@ final class AdMobService: ObservableObject {
     private var isStartingSDK = false
     private var hasCompletedAdFlow = false
     private var hasScheduledLocationFallback = false
+    @Published private(set) var needsATTRetry = false
     private let createdAt = Date()
     let configuration: AdMobConfiguration
 
-    // 控えめなインタースティシャル広告管理（頻度制限・クールダウン付き）
+    // 控えめなインタースティシャル広告管理（頻度制限・クールダウン・日次/セッション上限付き）
     private var interstitialAd: InterstitialAd?
     private var isLoadingInterstitial = false
     private var diagnosisActionCount = 0
     private var lastInterstitialShownAt: Date?
     private let interstitialIntervalCount = 3
     private let interstitialCooldownSeconds: TimeInterval = 180
+    private let dailyCap = 2
+    private var sessionShownCount = 0
+    private let sessionStartedAt = Date()
 
     private init() {
         self.configuration = AdMobConfiguration.current()
@@ -37,6 +41,29 @@ final class AdMobService: ObservableObject {
     /// 位置情報権限が確定し、かつアプリがアクティブな状態で UMP → ATT → AdMob SDK 初期化を順番に実行する。
     func startAdFlowAfterActive() {
         guard !hasCompletedAdFlow else {
+            if needsATTRetry,
+               ATTrackingManager.trackingAuthorizationStatus == .notDetermined,
+               UIApplication.shared.applicationState == .active {
+                needsATTRetry = false
+                Task { @MainActor in
+                    let newStatus = await ATTrackingManager.requestTrackingAuthorization()
+                    AppLogger.ad.info("ATTトラッキング許可ステータス再試行更新: \(String(describing: newStatus.rawValue))")
+                }
+            }
+            if !ConsentInformation.shared.canRequestAds, !isRunningAdFlow {
+                isRunningAdFlow = true
+                Task { @MainActor in
+                    defer { self.isRunningAdFlow = false }
+                    let allowed = await self.requestUMPConsentIfNeeded()
+                    self.canRequestAds = allowed
+                    if allowed {
+                        self.initializeIfNeeded()
+                    } else {
+                        self.interstitialAd = nil
+                    }
+                }
+                return
+            }
             let allowed = ConsentInformation.shared.canRequestAds
             canRequestAds = allowed
             if allowed {
@@ -48,18 +75,23 @@ final class AdMobService: ObservableObject {
         }
         guard !isRunningAdFlow else { return }
 
-        // 起動直後に位置情報ダイアログとATT/UMPダイアログが衝突するのを防ぐ（15秒以上未決定ならフォールバックで進行）
+        // 起動直後に位置情報ダイアログとATT/UMPダイアログが衝突するのを防ぐ
+        // 打ち切りはアプリが .active（システムダイアログが出ていない）のときだけ行う
         let locStatus = CLLocationManager().authorizationStatus
-        if locStatus == .notDetermined && Date().timeIntervalSince(createdAt) < 15 {
-            if !hasScheduledLocationFallback {
-                hasScheduledLocationFallback = true
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 15_500_000_000)
-                    guard !self.hasCompletedAdFlow else { return }
-                    self.startAdFlowAfterActive()
+        if locStatus == .notDetermined {
+            let waitedLongEnough = Date().timeIntervalSince(createdAt) >= 15
+            guard waitedLongEnough, UIApplication.shared.applicationState == .active else {
+                if !hasScheduledLocationFallback {
+                    hasScheduledLocationFallback = true
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 15_500_000_000)
+                        self.hasScheduledLocationFallback = false
+                        guard !self.hasCompletedAdFlow else { return }
+                        self.startAdFlowAfterActive()
+                    }
                 }
+                return
             }
-            return
         }
 
         isRunningAdFlow = true
@@ -79,9 +111,13 @@ final class AdMobService: ObservableObject {
             }
 
             let status = ATTrackingManager.trackingAuthorizationStatus
-            if status == .notDetermined, UIApplication.shared.applicationState == .active {
-                let newStatus = await ATTrackingManager.requestTrackingAuthorization()
-                AppLogger.ad.info("ATTトラッキング許可ステータス更新: \(String(describing: newStatus.rawValue))")
+            if status == .notDetermined {
+                if UIApplication.shared.applicationState == .active {
+                    let newStatus = await ATTrackingManager.requestTrackingAuthorization()
+                    AppLogger.ad.info("ATTトラッキング許可ステータス更新: \(String(describing: newStatus.rawValue))")
+                } else {
+                    self.needsATTRetry = true
+                }
             }
             self.hasCompletedAdFlow = true
             self.canRequestAds = canRequest
@@ -171,13 +207,24 @@ final class AdMobService: ObservableObject {
         Task { @MainActor in
             do {
                 let loaded = try await InterstitialAd.load(with: unitID, request: Request())
-                self.interstitialAd = loaded
-                AppLogger.ad.info("AdMob インタースティシャル広告の事前読み込みに成功しました")
+                if self.canRequestAds {
+                    self.interstitialAd = loaded
+                    AppLogger.ad.info("AdMob インタースティシャル広告の事前読み込みに成功しました")
+                }
             } catch {
                 AppLogger.logError(AppLogger.ad, context: "AdMob インタースティシャル広告の読み込み失敗", error: error)
             }
             self.isLoadingInterstitial = false
         }
+    }
+
+    private func dailyInterstitialCountKey(for now: Date = Date()) -> String {
+        "Interstitial.\(Calendar.current.startOfDay(for: now).timeIntervalSince1970)"
+    }
+
+    private func isWithinFrequencyCap(now: Date = Date()) -> Bool {
+        let today = UserDefaults.standard.integer(forKey: dailyInterstitialCountKey(for: now))
+        return today < dailyCap && sessionShownCount < 1 && now.timeIntervalSince(sessionStartedAt) > 300
     }
 
     /// 診断や地点移動などの区切りアクションを記録し、頻度条件を満たした場合のみ控えめにインタースティシャル広告を表示する。
@@ -188,6 +235,7 @@ final class AdMobService: ObservableObject {
         guard diagnosisActionCount % interstitialIntervalCount == 0 else { return }
 
         let now = Date()
+        guard isWithinFrequencyCap(now: now) else { return }
         if let lastShown = lastInterstitialShownAt,
            now.timeIntervalSince(lastShown) < interstitialCooldownSeconds {
             return
@@ -202,6 +250,9 @@ final class AdMobService: ObservableObject {
 
         interstitialAd = nil
         lastInterstitialShownAt = now
+        sessionShownCount += 1
+        let key = dailyInterstitialCountKey(for: now)
+        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: key) + 1, forKey: key)
         ad.present(from: rootVC)
         AppLogger.ad.info("AdMob インタースティシャル広告を表示しました")
         loadInterstitialIfNeeded()
@@ -229,6 +280,7 @@ struct GADBannerRepresentableView: UIViewRepresentable {
     let width: CGFloat
     let reloadTrigger: Int
     @Binding var isAdLoaded: Bool
+    @Binding var isLoadInFlight: Bool
     @Binding var loadErrorDescription: String?
 
     func makeCoordinator() -> Coordinator {
@@ -292,6 +344,7 @@ struct GADBannerRepresentableView: UIViewRepresentable {
             retryTask?.cancel()
             retryTask = nil
             retryCount = 0
+            parent.isLoadInFlight = true
             bannerView.load(Request())
         }
 
@@ -301,6 +354,7 @@ struct GADBannerRepresentableView: UIViewRepresentable {
             retryTask = nil
             retryCount = 0
             Task { @MainActor in
+                parent.isLoadInFlight = false
                 parent.isAdLoaded = true
                 parent.loadErrorDescription = nil
             }
@@ -309,6 +363,7 @@ struct GADBannerRepresentableView: UIViewRepresentable {
         func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
             AppLogger.logError(AppLogger.ad, context: "AdMob バナー広告の読み込み失敗", error: error)
             Task { @MainActor in
+                parent.isLoadInFlight = false
                 parent.isAdLoaded = false
                 parent.loadErrorDescription = error.localizedDescription
             }
@@ -320,6 +375,7 @@ struct GADBannerRepresentableView: UIViewRepresentable {
                 try? await Task.sleep(nanoseconds: delaySeconds * 1_000_000_000)
                 guard !Task.isCancelled, let bannerView else { return }
                 AppLogger.ad.info("AdMob バナー広告を再読み込みします (リトライ \(self.retryCount)/\(self.maxRetryCount))")
+                self.parent.isLoadInFlight = true
                 bannerView.load(Request())
             }
         }
@@ -329,9 +385,13 @@ struct GADBannerRepresentableView: UIViewRepresentable {
 /// 画面最下部に常駐する広告バナーコンテナビュー。
 /// オフライン時や広告取得エラー時もレイアウト崩れや強制終了を起こさず、控えめな枠を維持する。
 struct AdBannerContainerView: View {
+    var isSafeForInterruptions: Bool = true
+
     @ObservedObject private var adService = AdMobService.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var isAdLoaded = false
+    @State private var isLoadInFlight = false
+    @State private var lastForegroundReloadAt = Date.distantPast
     @State private var loadErrorDescription: String?
     @State private var bannerHeight: CGFloat = 52
     @State private var reloadTrigger = 0
@@ -350,6 +410,7 @@ struct AdBannerContainerView: View {
                         width: containerWidth,
                         reloadTrigger: reloadTrigger,
                         isAdLoaded: $isAdLoaded,
+                        isLoadInFlight: $isLoadInFlight,
                         loadErrorDescription: $loadErrorDescription
                     )
                     .frame(width: containerWidth, height: adaptiveHeight)
@@ -381,10 +442,24 @@ struct AdBannerContainerView: View {
         .onAppear {
             adService.startAdFlowAfterActive()
         }
-        .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .active && adService.isInitialized && adService.canRequestAds && !isAdLoaded {
-                reloadTrigger += 1
+        .onChange(of: adService.canRequestAds) { _, allowed in
+            if !allowed {
+                isAdLoaded = false
+                isLoadInFlight = false
+                loadErrorDescription = nil
             }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            adService.startAdFlowAfterActive()
+            guard adService.isInitialized,
+                  adService.canRequestAds,
+                  !isAdLoaded,
+                  !isLoadInFlight,
+                  isSafeForInterruptions,
+                  Date().timeIntervalSince(lastForegroundReloadAt) > 60 else { return }
+            lastForegroundReloadAt = Date()
+            reloadTrigger += 1
         }
     }
 }

@@ -515,7 +515,9 @@ struct FilterSheet: View {
             .alert("最終確認：本当にリセットしてよろしいですか？", isPresented: $isShowingSecondResetAlert) {
                 Button("いいえ", role: .cancel) {}
                 Button("リセットする", role: .destructive) {
+                    let hiddenIDs = filter.hiddenSNSReportIDs // 誤報として隠した速報は戻さない
                     filter = AccidentFilter()
+                    filter.hiddenSNSReportIDs = hiddenIDs
                     filter.save()
                 }
             } message: {
@@ -567,6 +569,8 @@ struct SafetyReportShareSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var renderedImage: UIImage?
 
+    private static let appStoreShareURL = "https://apps.apple.com/search?term=%E4%BA%8B%E6%95%85%E3%83%9E%E3%83%83%E3%83%97+%E4%BA%A4%E9%80%9A%E4%BA%8B%E6%95%85%E3%83%81%E3%82%A7%E3%83%83%E3%82%AF"
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -579,6 +583,7 @@ struct SafetyReportShareSheet: View {
                         let swiftUIImage = Image(uiImage: image)
                         ShareLink(
                             item: swiftUIImage,
+                            message: Text(L10n.format("事故マップで確認 %@", Self.appStoreShareURL)),
                             preview: SharePreview(
                                 L10n.format("交通安全診断: %@", locationTitle),
                                 image: swiftUIImage
@@ -615,12 +620,7 @@ struct SafetyReportShareSheet: View {
     }
 
     private var accentColor: Color {
-        switch assessment.level {
-        case .safe: return .green
-        case .caution: return .orange
-        case .warning: return .red
-        case .critical: return .purple
-        }
+        assessment.level.displayColor
     }
 
     private var radiusText: String {
@@ -648,7 +648,9 @@ struct SafetyReportShareSheet: View {
                     .font(.title3.bold())
                     .foregroundStyle(.white)
                     .lineLimit(2)
-                Text(L10n.format("半径%@以内の危険度診断", radiusText))
+                Text(assessment.radiusMeters < DangerAnalyzer.minimumEffectiveRadiusMeters
+                     ? L10n.format("半径%@以内の危険度診断（スコアは半径%dm圏で算出）", radiusText, Int(DangerAnalyzer.minimumEffectiveRadiusMeters))
+                     : L10n.format("半径%@以内の危険度診断", radiusText))
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.85))
             }
@@ -841,12 +843,7 @@ struct SavedLocationsSheet: View {
     }
 
     private func colorFor(_ level: DangerLevel) -> Color {
-        switch level {
-        case .safe: return .green
-        case .caution: return .orange
-        case .warning: return .red
-        case .critical: return .purple
-        }
+        level.displayColor
     }
 }
 

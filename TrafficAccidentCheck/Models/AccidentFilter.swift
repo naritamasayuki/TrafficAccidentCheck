@@ -412,6 +412,11 @@ struct SavedLocationItem: Identifiable, Equatable, Codable, Sendable {
     let fatalAccidents: Int
     let radiusMeters: Double
     let savedAt: Date
+    /// スコア式の版（v1.0.4 以前の保存データは nil）
+    let scoreVersion: Int?
+
+    /// 2: 密度スコア＋面積下限300m圏の件数で算出（v1.0.5 以降）
+    static let currentScoreVersion = 2
 
     init(
         id: UUID = UUID(),
@@ -423,7 +428,8 @@ struct SavedLocationItem: Identifiable, Equatable, Codable, Sendable {
         totalAccidents: Int,
         fatalAccidents: Int,
         radiusMeters: Double,
-        savedAt: Date = Date()
+        savedAt: Date = Date(),
+        scoreVersion: Int? = SavedLocationItem.currentScoreVersion
     ) {
         self.id = id
         self.name = name
@@ -435,6 +441,7 @@ struct SavedLocationItem: Identifiable, Equatable, Codable, Sendable {
         self.fatalAccidents = fatalAccidents
         self.radiusMeters = radiusMeters
         self.savedAt = savedAt
+        self.scoreVersion = scoreVersion
     }
 
     var dangerLevel: DangerLevel {

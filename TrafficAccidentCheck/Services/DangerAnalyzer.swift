@@ -108,7 +108,7 @@ struct AccidentHotspot: Identifiable, Equatable, Sendable {
 
     var alertBody: String {
         L10n.format(
-            "直近1年・周辺150m以内で%d件の人身事故（うち死亡%d件・最多: %@）が発生しています。速度を落として周囲を確認してください。",
+            "最新集計年・周辺150m以内で%d件の人身事故（うち死亡%d件・最多: %@）が発生しています。速度を落として周囲を確認してください。",
             accidentCount,
             fatalCount,
             dominantType
@@ -141,6 +141,8 @@ enum DangerAnalyzer {
         allSNSReports: [SNSAccidentReport],
         radiusMeters: Double = 100.0,
         yearsCovered: Int = 1,
+        scoringAccidents: [AccidentRecord]? = nil,
+        scoringRadiusMeters: Double? = nil,
         referenceDate: Date = Date(),
         calendar: Calendar = .current
     ) -> AreaDangerAssessment {
@@ -155,7 +157,15 @@ enum DangerAnalyzer {
             return loc.distance(from: centerLocation) <= radiusMeters * 2.0
         }.count
 
-        let score = densityScore(total: total, fatal: fatalCount, radiusMeters: radiusMeters, yearsCovered: yearsCovered)
+        // スコアは面積の下限（半径300m）と同じ範囲の件数で算出する（件数100m圏・面積300m圏の不一致を防ぐ）
+        let scoring = scoringAccidents ?? accidentsInRadius
+        let effectiveScoringRadius = scoringRadiusMeters ?? radiusMeters
+        let score = densityScore(
+            total: scoring.count,
+            fatal: scoring.filter(\.isFatal).count,
+            radiusMeters: effectiveScoringRadius,
+            yearsCovered: yearsCovered
+        )
 
         let level: DangerLevel
         switch score {
@@ -194,6 +204,13 @@ enum DangerAnalyzer {
             advice = L10n.format(
                 "過去に%d件の人身事故が記録されています。見通しの悪い交差点や自転車の飛び出しに注意しましょう。",
                 total
+            )
+        } else if scoring.count > 0 && radiusMeters < minimumEffectiveRadiusMeters {
+            advice = L10n.format(
+                "半径%dm以内では公式事故記録は僅少ですが、周辺%dm圏では過去に%d件の人身事故が発生しています。",
+                Int(radiusMeters),
+                Int(effectiveScoringRadius),
+                scoring.count
             )
         } else {
             advice = L10n.format(
@@ -262,53 +279,52 @@ enum DangerAnalyzer {
         guard !records.isEmpty else { return [] }
         guard let latestYear = targetYear ?? records.map(\.year).max() else { return [] }
 
-        // 約0.00135度 ≒ 150m グリッドでバケット化（直近1年分のみ対象）
+        // 約150mメッシュを2枚（半マスずらし）重ね、境界で割れた集中箇所も拾う
         let gridStep = 0.00135
-        struct GridKey: Hashable {
-            let latBucket: Int
-            let lonBucket: Int
-        }
-
-        var buckets: [GridKey: [AccidentRecord]] = [:]
         var seenIDs = Set<Int>()
-        for rec in records {
-            guard rec.year == latestYear else { continue }
-            guard seenIDs.insert(rec.id).inserted else { continue }
-            let key = GridKey(
-                latBucket: Int((rec.latitude / gridStep).rounded()),
-                lonBucket: Int((rec.longitude / gridStep).rounded())
-            )
-            buckets[key, default: []].append(rec)
-        }
+        let target = records.filter { $0.year == latestYear && seenIDs.insert($0.id).inserted }
 
-        var hotspots: [AccidentHotspot] = []
-        for (key, group) in buckets {
-            // 直近1年で minimumCount 件（デフォルト5件）以上発生したセルのみを事故多発地点とする
-            guard group.count >= minimumCount else { continue }
-            let fatalCount = group.filter(\.isFatal).count
-
-            let avgLat = group.map(\.latitude).reduce(0, +) / Double(group.count)
-            let avgLon = group.map(\.longitude).reduce(0, +) / Double(group.count)
-
-            var typeHist: [UInt8: Int] = [:]
-            for r in group { typeHist[r.accidentTypeCode, default: 0] += 1 }
-            let topType = typeHist.max(by: { $0.value < $1.value })
-                .map { AccidentCodebook.accidentTypeName(for: $0.key) } ?? "人身事故"
-
-            hotspots.append(
-                AccidentHotspot(
-                    id: "hotspot-\(key.latBucket)-\(key.lonBucket)",
-                    coordinate: CLLocationCoordinate2D(latitude: avgLat, longitude: avgLon),
-                    accidentCount: group.count,
-                    fatalCount: fatalCount,
-                    dominantType: topType
+        var candidates: [AccidentHotspot] = []
+        for (gridIndex, offset) in [0.0, 0.5].enumerated() {
+            var buckets: [Int64: [AccidentRecord]] = [:]
+            for rec in target {
+                let la = Int64((rec.latitude / gridStep + offset).rounded(.down))
+                let lo = Int64((rec.longitude / gridStep + offset).rounded(.down))
+                buckets[(la << 32) | (lo & 0xFFFF_FFFF), default: []].append(rec)
+            }
+            for (key, group) in buckets where group.count >= minimumCount {
+                let avgLat = group.map(\.latitude).reduce(0, +) / Double(group.count)
+                let avgLon = group.map(\.longitude).reduce(0, +) / Double(group.count)
+                var typeHist: [UInt8: Int] = [:]
+                for r in group { typeHist[r.accidentTypeCode, default: 0] += 1 }
+                let topType = typeHist.max(by: { $0.value < $1.value })
+                    .map { AccidentCodebook.accidentTypeName(for: $0.key) } ?? L10n.tr("人身事故")
+                candidates.append(
+                    AccidentHotspot(
+                        id: "hotspot-g\(gridIndex)-\(key >> 32)-\(Int32(truncatingIfNeeded: key))",
+                        coordinate: CLLocationCoordinate2D(latitude: avgLat, longitude: avgLon),
+                        accidentCount: group.count,
+                        fatalCount: group.filter(\.isFatal).count,
+                        dominantType: topType
+                    )
                 )
-            )
+            }
         }
 
-        return hotspots
-            .sorted { ($0.fatalCount * 10 + $0.accidentCount) > ($1.fatalCount * 10 + $1.accidentCount) }
-            .prefix(maxHotspots)
-            .map { $0 }
+        // 重みの大きい順に採用し、採用済みの地点から100m未満の候補は同じ地点として捨てる
+        candidates.sort {
+            let l = $0.fatalCount * 10 + $0.accidentCount, r = $1.fatalCount * 10 + $1.accidentCount
+            return l != r ? l > r : $0.id < $1.id
+        }
+        var result: [AccidentHotspot] = []
+        var adoptedLocations: [CLLocation] = []
+        for candidate in candidates {
+            let loc = CLLocation(latitude: candidate.coordinate.latitude, longitude: candidate.coordinate.longitude)
+            if adoptedLocations.contains(where: { $0.distance(from: loc) < 100 }) { continue }
+            result.append(candidate)
+            adoptedLocations.append(loc)
+            if result.count >= maxHotspots { break }
+        }
+        return result
     }
 }

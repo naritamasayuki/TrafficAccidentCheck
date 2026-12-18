@@ -79,10 +79,29 @@ final class LocationAndAlertManager: NSObject, ObservableObject {
 
     /// 現在画面上に表示中の接近警告ホットスポット
     @Published var activeHotspotAlert: AccidentHotspot?
+    /// 走行中判定ガード（バナー・全画面広告・レビュー依頼の抑止に使用）
+    @Published private(set) var drivingGuard = DrivingStateGuard()
+
+    /// 広告表示やレビュー依頼を出してよい安全な停止状態かどうか
+    var isSafeForInterruptions: Bool {
+        drivingGuard.isSafeForInterruptions(
+            isFollowingUser: isFollowingUser,
+            isAlertActive: activeHotspotAlert != nil || speechSynthesizer.isSpeaking
+        )
+    }
 
     private let locationManager = CLLocationManager()
     private let speechSynthesizer = AVSpeechSynthesizer()
-    private var monitoredHotspots: [AccidentHotspot] = []
+    /// 接近監視の対象（画面表示用に公開。更新はこのクラスの中だけで行う）
+    @Published private(set) var monitoredHotspots: [AccidentHotspot] = []
+    /// 接近監視用の事故データ（ContentView から注入）
+    private var alertDataStore: AccidentDataStore?
+    /// 前回監視対象を作り直した地点
+    private var lastHotspotRefreshLocation: CLLocation?
+    /// この距離を移動したら監視対象を作り直す（監視半径1.5kmに対して十分小さくする）
+    private let hotspotRefreshDistanceMeters: CLLocationDistance = 300
+    /// 監視対象を探す半径
+    private let monitorRadiusMeters: CLLocationDistance = 1_500
     private var notifiedHotspotTimestamps: [String: Date] = [:]
     private var lastGlobalAlertTimestamp: Date?
     private var bannerDismissTask: Task<Void, Never>?
@@ -193,6 +212,7 @@ final class LocationAndAlertManager: NSObject, ObservableObject {
         self.locationUpdateCount += 1
         guard isReliableFix else { return } // 古い・低精度の位置は地図表示にだけ使う
         lastReliableFix = (coordinate: coord, at: Date())
+        refreshAlertHotspotsIfNeeded(around: coord) // SwiftUI の再描画に頼らず、測位のたびにここで更新する
         evaluateProximity(at: coord)
     }
 
@@ -207,12 +227,34 @@ final class LocationAndAlertManager: NSObject, ObservableObject {
         }
     }
 
-    /// 監視対象の事故多発ホットスポット一覧を更新し、現在地との距離を即時評価する。
-    func updateMonitoredHotspots(_ hotspots: [AccidentHotspot]) {
-        self.monitoredHotspots = hotspots
+    /// 事故データを受け取り、接近監視を開始する（読み込み完了時に1回呼ぶ）。
+    func attachDataStore(_ store: AccidentDataStore) {
+        alertDataStore = store
+        lastHotspotRefreshLocation = nil
+        // キャッシュ由来の古い位置では判定しない（精度・鮮度を満たした直近の測位だけを使う）
         if let fix = lastReliableFix, Date().timeIntervalSince(fix.at) <= reliableFixMaxAge {
+            refreshAlertHotspotsIfNeeded(around: fix.coordinate)
             evaluateProximity(at: fix.coordinate)
         }
+    }
+
+    /// 前回の作成地点から300m以上離れたら、周囲1.5kmの監視対象を作り直す（表示フィルタとは無関係に最新年の全件から）。
+    private func refreshAlertHotspotsIfNeeded(around coord: CLLocationCoordinate2D) {
+        guard let store = alertDataStore, store.totalCount > 0 else { return }
+        let here = CLLocation(latitude: coord.latitude, longitude: coord.longitude)
+        if let last = lastHotspotRefreshLocation, here.distance(from: last) < hotspotRefreshDistanceMeters {
+            return
+        }
+        lastHotspotRefreshLocation = here
+        var latestYearFilter = AccidentFilter()
+        latestYearFilter.yearFilter = .specific(store.latestYear)
+        let records = store.recordsNear(coordinate: coord, radiusMeters: monitorRadiusMeters, filter: latestYearFilter)
+        monitoredHotspots = DangerAnalyzer.detectHotspots(
+            from: records,
+            minimumCount: 5,
+            maxHotspots: 500,
+            targetYear: store.latestYear
+        )
     }
 
     /// サンプル再生・音量確認用。現在地座標は一切変更せず、バナー・通知・音声案内のみを実行する。
@@ -298,20 +340,20 @@ final class LocationAndAlertManager: NSObject, ObservableObject {
     nonisolated static func warningMessage(for hotspot: AccidentHotspot, distanceMeters: Int) -> String {
         if hotspot.fatalCount > 0 {
             return L10n.format(
-                "要注意ポイントです。この先%dメートル付近、直近1年間で死亡事故を含む%d件の事故が発生しました。",
+                "要注意ポイントです。この先%dメートル付近、最新集計年で死亡事故を含む%d件の事故が発生しました。",
                 distanceMeters,
                 hotspot.accidentCount
             )
         }
         if hotspot.isHighAlertHotspot {
             return L10n.format(
-                "要注意ポイントです。この先%dメートル付近、直近1年間で%d件の事故が発生しました。",
+                "要注意ポイントです。この先%dメートル付近、最新集計年で%d件の事故が発生しました。",
                 distanceMeters,
                 hotspot.accidentCount
             )
         }
         return L10n.format(
-            "この先%dメートル付近、事故多発地点です。直近1年間で%d件の事故が発生しました。",
+            "この先%dメートル付近、事故多発地点です。最新集計年で%d件の事故が発生しました。",
             distanceMeters,
             hotspot.accidentCount
         )
@@ -388,6 +430,7 @@ extension LocationAndAlertManager: CLLocationManagerDelegate {
         let speed = latest.speed >= 0 ? latest.speed : 0
         let course: Double? = (reliable && latest.course >= 0) ? latest.course : nil
         Task { @MainActor in
+            self.drivingGuard.record(latest)
             self.currentSpeedMetersPerSecond = speed
             self.currentCourseDegrees = course
             self.applyNewUserCoordinate(coord, isReliableFix: reliable)

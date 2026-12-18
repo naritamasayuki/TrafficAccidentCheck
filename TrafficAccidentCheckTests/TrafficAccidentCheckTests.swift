@@ -790,4 +790,56 @@ final class TrafficAccidentCheckTests: XCTestCase {
         let ids = store.queryRecords(in: box, filter: AccidentFilter()).records.map { $0.id }
         XCTAssertEqual(ids, [0, 1, 2])
     }
+
+    func testScoreForSmallRadiusUsesMinimumAreaCounts() {
+        let center = CLLocationCoordinate2D(latitude: 35.0, longitude: 135.0)
+        // 中心から200mの地点に10件（100m圏には0件、300m圏には10件）
+        let recs = (0..<10).map { i in
+            AccidentRecord(
+                id: i, latitude: 35.0 + 200.0 / 111_320, longitude: 135.0,
+                year: 2025, month: 1, day: 1, hour: 12, minute: 0,
+                severityCode: 2, deaths: 0, injuries: 1, weatherCode: 1,
+                dayNightCode: 12, roadSurfaceCode: 1, roadShapeCode: 0, signalCode: 0,
+                accidentTypeCode: 21, weekdayCode: 2, holidayCode: 3,
+                partyACode: 0, partyBCode: 0, ageACode: 0, ageBCode: 0,
+                prefectureCode: 27, injuryACode: 0, injuryBCode: 0
+            )
+        }
+        let a100 = DangerAnalyzer.evaluate(
+            center: center, accidentsInRadius: [], allSNSReports: [],
+            radiusMeters: 100, yearsCovered: 2,
+            scoringAccidents: recs, scoringRadiusMeters: 300
+        )
+        let a300 = DangerAnalyzer.evaluate(
+            center: center, accidentsInRadius: recs, allSNSReports: [],
+            radiusMeters: 300, yearsCovered: 2
+        )
+        XCTAssertEqual(a100.score, a300.score)
+        XCTAssertEqual(a100.totalAccidents, 0)
+    }
+
+    func testDrivingStateGuardBlocksFastMovementAndAlerts() {
+        var guardState = DrivingStateGuard()
+        let baseDate = Date(timeIntervalSince1970: 1_700_000_000)
+
+        // 速度不明（-1）は安全側に倒して走行中扱い
+        let invalidLoc = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 35.68, longitude: 139.76),
+            altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5,
+            course: 0, speed: -1, timestamp: baseDate
+        )
+        guardState.record(invalidLoc)
+        XCTAssertFalse(guardState.isSafeForInterruptions(now: baseDate.addingTimeInterval(10), isFollowingUser: true, isAlertActive: false))
+
+        // 3分経過して停止状態（speed=0）が記録されれば許可
+        let stoppedTime = baseDate.addingTimeInterval(200)
+        let stoppedLoc = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 35.68, longitude: 139.76),
+            altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5,
+            course: 0, speed: 0, timestamp: stoppedTime
+        )
+        guardState.record(stoppedLoc)
+        XCTAssertTrue(guardState.isSafeForInterruptions(now: stoppedTime.addingTimeInterval(1), isFollowingUser: true, isAlertActive: false))
+        XCTAssertFalse(guardState.isSafeForInterruptions(now: stoppedTime.addingTimeInterval(1), isFollowingUser: true, isAlertActive: true))
+    }
 }

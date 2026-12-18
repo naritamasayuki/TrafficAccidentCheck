@@ -8,6 +8,7 @@ struct ContentView: View {
     let isGoogleMapsConfigured: Bool
 
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var locationManager = LocationAndAlertManager()
     @State private var dataStore: AccidentDataStore = AccidentDataStore.emptyStore()
     @State private var dataLoadErrorMessage: String?
@@ -16,10 +17,10 @@ struct ContentView: View {
     @State private var visibleRecords: [AccidentRecord] = []
     @State private var totalMatchedInBox: Int = 0
     @State private var hotspots: [AccidentHotspot] = []
-    @State private var monitoredHotspots: [AccidentHotspot] = []
 
     @State private var snsReports: [SNSAccidentReport] = []
     @State private var isRefreshingSNS = false
+    @State private var lastSNSRefreshAt: Date?
     @State private var lastSNSUpdatedText: String = L10n.tr("同梱データ読込済")
     @State private var snsToastMessage: String?
 
@@ -99,7 +100,9 @@ struct ContentView: View {
             .padding(.bottom, 8)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            AdBannerView()
+            if locationManager.isSafeForInterruptions {
+                AdBannerView(isSafeForInterruptions: locationManager.isSafeForInterruptions)
+            }
         }
         .sheet(item: $selectedAccident) { record in
             AccidentDetailSheet(record: record)
@@ -114,7 +117,9 @@ struct ContentView: View {
             )
             .presentationDetents([.medium, .large])
         }
-        .sheet(isPresented: $isShowingFilterSheet) {
+        .sheet(isPresented: $isShowingFilterSheet, onDismiss: {
+            scheduleInterstitialCheck()
+        }) {
             FilterSheet(
                 filter: $filter,
                 isFollowingUser: $locationManager.isFollowingUser,
@@ -146,14 +151,17 @@ struct ContentView: View {
         .sheet(isPresented: $isShowingBugReportSheet) {
             BugReportSheetView(filter: filter, isGoogleMapsConfigured: isGoogleMapsConfigured)
         }
-        .sheet(isPresented: $isShowingSavedLocationsSheet) {
+        .sheet(isPresented: $isShowingSavedLocationsSheet, onDismiss: {
+            scheduleInterstitialCheck()
+        }) {
             SavedLocationsSheet(savedLocations: $savedLocations) { item in
                 locationManager.isFollowingUser = false
                 jumpToCoordinate(CLLocationCoordinate2D(latitude: item.latitude, longitude: item.longitude))
-                recordEngagementAction()
             }
         }
-        .sheet(isPresented: $isShowingShareReportSheet) {
+        .sheet(isPresented: $isShowingShareReportSheet, onDismiss: {
+            scheduleInterstitialCheck()
+        }) {
             if let assessment = dangerAssessment {
                 let defaultTitle = isDiagnosingCurrentLocation
                     ? L10n.tr("現在地周辺エリア")
@@ -199,6 +207,18 @@ struct ContentView: View {
                 refreshMapData()
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            // 72時間を過ぎた速報を地図から外し、10分以上たっていれば取り直す
+            let beforeCount = snsReports.count
+            snsReports.removeAll { !SNSAccidentService.isRecentPost($0.postedAt) }
+            if snsReports.count != beforeCount {
+                refreshMapData()
+            }
+            if let last = lastSNSRefreshAt, Date().timeIntervalSince(last) > 600 {
+                Task { await refreshSNSFeed() }
+            }
+        }
         .task {
             await initializeAppData()
         }
@@ -209,7 +229,7 @@ struct ContentView: View {
         let activeSNS = filter.showSNSReports
             ? snsReports.filter { !filter.hiddenSNSReportIDs.contains($0.id) }
             : []
-        return FallbackMapKitView(
+        FallbackMapKitView(
             records: visibleRecords,
             snsReports: activeSNS,
             hotspots: hotspots,
@@ -255,7 +275,7 @@ extension ContentView {
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .background(isDiagnosingCurrentLocation ? Color.blue : Color.secondary, in: Capsule())
-                            Text("周辺\(radiusText): \(assessment.level.localizedName)")
+                            Text(L10n.format("周辺%@: %@", radiusText, assessment.level.localizedName))
                                 .font(.subheadline.bold())
                                 .lineLimit(1)
                             Text("(\(assessment.score)/100)")
@@ -268,7 +288,18 @@ extension ContentView {
                         Text("人身事故 \(assessment.totalAccidents)件（死亡 \(assessment.fatalAccidents)件 / 夜間 \(nightPct)%）")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        if assessment.radiusMeters < DangerAnalyzer.minimumEffectiveRadiusMeters {
+                            // 件数は選んだ半径、スコアは300m圏で算出していることを明示する
+                            Text(L10n.format("スコアは半径%dm圏の事故密度で算出", Int(DangerAnalyzer.minimumEffectiveRadiusMeters)))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                } else if dataLoadErrorMessage != nil {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                    Text("事故データを読み込めないため危険度を表示できません")
+                        .font(.subheadline)
                 } else {
                     ProgressView()
                     Text("事故統計データを集計中...")
@@ -310,7 +341,7 @@ extension ContentView {
                 HStack {
                     Label("最多類型: \(assessment.dominantAccidentType)", systemImage: "car.2.fill")
                     Spacer()
-                    Label("多発地点監視: \(monitoredHotspots.count)箇所", systemImage: "bell.badge.fill")
+                    Label("多発地点監視: \(locationManager.monitoredHotspots.count)箇所", systemImage: "bell.badge.fill")
                 }
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -376,14 +407,6 @@ extension ContentView {
                 }
 
                 pillButton(
-                    title: locationManager.isBackgroundModeEnabled ? "バックグラウンドON" : "バックグラウンドOFF",
-                    icon: locationManager.isBackgroundModeEnabled ? "moon.stars.fill" : "moon.stars",
-                    activeColor: locationManager.isBackgroundModeEnabled ? .indigo : nil
-                ) {
-                    locationManager.isBackgroundModeEnabled.toggle()
-                }
-
-                pillButton(
                     title: L10n.format("お気に入り(%d)", savedLocations.count),
                     icon: "star.fill",
                     activeColor: savedLocations.isEmpty ? nil : .orange
@@ -399,40 +422,73 @@ extension ContentView {
                     isShowingFilterSheet = true
                 }
 
-                pillButton(
-                    title: filter.displayMode == .cluster ? "ヒートマップへ切替" : "ピン表示へ切替",
-                    icon: filter.displayMode == .cluster ? "flame.fill" : "mappin.and.ellipse",
-                    activeColor: nil
-                ) {
-                    filter.displayMode = (filter.displayMode == .cluster) ? .heatmap : .cluster
-                }
-
-                pillButton(
-                    title: "死亡事故のみ",
-                    icon: "xmark.octagon.fill",
-                    activeColor: filter.severity == .fatalOnly ? .red : nil
-                ) {
-                    filter.severity = (filter.severity == .fatalOnly) ? .all : .fatalOnly
-                }
-
                 let activeSNSCount = snsReports.filter { !filter.hiddenSNSReportIDs.contains($0.id) }.count
-                pillButton(
-                    title: L10n.format("SNS速報(未確認): %d件", activeSNSCount),
-                    icon: filter.showSNSReports ? "checkmark.circle.fill" : "circle",
-                    activeColor: filter.showSNSReports ? .purple : nil
-                ) { filter.showSNSReports.toggle() }
+                Menu {
+                    Button {
+                        locationManager.isBackgroundModeEnabled.toggle()
+                    } label: {
+                        Label(
+                            locationManager.isBackgroundModeEnabled ? L10n.tr("バックグラウンドON") : L10n.tr("バックグラウンドOFF"),
+                            systemImage: locationManager.isBackgroundModeEnabled ? "moon.stars.fill" : "moon.stars"
+                        )
+                    }
 
-                pillButton(
-                    title: isRefreshingSNS ? "更新中..." : "SNS更新",
-                    icon: "arrow.clockwise",
-                    activeColor: nil
-                ) {
-                    guard !isRefreshingSNS else { return }
-                    Task { await refreshSNSFeed(showToast: true) }
-                }
+                    Button {
+                        filter.displayMode = (filter.displayMode == .cluster) ? .heatmap : .cluster
+                    } label: {
+                        Label(
+                            filter.displayMode == .cluster ? L10n.tr("ヒートマップへ切替") : L10n.tr("ピン表示へ切替"),
+                            systemImage: filter.displayMode == .cluster ? "flame.fill" : "mappin.and.ellipse"
+                        )
+                    }
 
-                pillButton(title: "バグ報告", icon: "ladybug.fill", activeColor: nil) {
-                    isShowingBugReportSheet = true
+                    Button {
+                        filter.severity = (filter.severity == .fatalOnly) ? .all : .fatalOnly
+                    } label: {
+                        Label(
+                            filter.severity == .fatalOnly ? L10n.tr("死亡事故のみ（表示中）") : L10n.tr("死亡事故のみ"),
+                            systemImage: "xmark.octagon.fill"
+                        )
+                    }
+
+                    Divider()
+
+                    Button {
+                        filter.showSNSReports.toggle()
+                    } label: {
+                        Label(
+                            L10n.format("SNS速報(未確認): %d件", activeSNSCount),
+                            systemImage: filter.showSNSReports ? "checkmark.circle.fill" : "circle"
+                        )
+                    }
+
+                    Button {
+                        guard !isRefreshingSNS else { return }
+                        Task { await refreshSNSFeed(showToast: true) }
+                    } label: {
+                        Label(
+                            isRefreshingSNS ? L10n.tr("更新中...") : L10n.tr("SNS更新"),
+                            systemImage: "arrow.clockwise"
+                        )
+                    }
+
+                    Divider()
+
+                    Button {
+                        isShowingBugReportSheet = true
+                    } label: {
+                        Label("バグ報告", systemImage: "ladybug.fill")
+                    }
+                } label: {
+                    let hasExtraActive = locationManager.isBackgroundModeEnabled || filter.severity == .fatalOnly || filter.displayMode == .heatmap
+                    Label("その他", systemImage: "ellipsis.circle.fill")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background(hasExtraActive ? Color.indigo : Color(.secondarySystemBackground))
+                        .foregroundStyle(hasExtraActive ? .white : .primary)
+                        .clipShape(Capsule())
+                        .shadow(color: .black.opacity(0.1), radius: 2, y: 1)
                 }
             }
         }
@@ -616,6 +672,8 @@ extension ContentView {
                 try AccidentDataStore()
             }.value
             self.dataStore = store
+            locationManager.attachDataStore(store)
+            rescoreSavedLocationsIfNeeded()
         } catch {
             self.dataLoadErrorMessage = error.localizedDescription
         }
@@ -633,32 +691,38 @@ extension ContentView {
     }
 
     private func refreshMapData() {
+        let store = dataStore
+        guard store.totalCount > 0 else { return } // 読み込み完了前は「0件・低」を出さない
         refreshGeneration += 1
         let generation = refreshGeneration
-        let store = dataStore
         let box = currentBoundingBox
         let currentFilter = filter
         let targetCoord = activeDiagnosisCoordinate
         let radius = currentFilter.diagnosisRadius.meters
-        let monitorCenter = locationManager.userCoordinate ?? targetCoord
         let latestYear = store.latestYear
         let visibleSNS = snsReports.filter { !currentFilter.hiddenSNSReportIDs.contains($0.id) }
 
         Task.detached(priority: .userInitiated) {
-            let queryResult = store.queryRecords(in: box, filter: currentFilter)
+            // 地図に描く件数（300/450）と取得件数を揃え、「表示 n/m件」を実際の描画数にする
+            var displayFilter = currentFilter
+            displayFilter.maxVisibleRecords = FallbackMapKitView.maxDrawnRecords(for: currentFilter.displayMode)
+            let queryResult = store.queryRecords(in: box, filter: displayFilter)
             let neutralFilter = AccidentFilter()
             let nearbyRecords = store.recordsNear(coordinate: targetCoord, radiusMeters: radius, filter: neutralFilter)
-            let hotspotSource = nearbyRecords.isEmpty ? queryResult.records : (queryResult.records + nearbyRecords)
+            let scoringRadius = max(radius, DangerAnalyzer.minimumEffectiveRadiusMeters)
+            let scoringRecords = scoringRadius > radius
+                ? store.recordsNear(coordinate: targetCoord, radiusMeters: scoringRadius, filter: neutralFilter)
+                : nearbyRecords
+
+            // 地図の多発地点は表示フィルタ・間引きに左右されない最新年の全件から求める（広域表示では出さない）
+            let boxSpan = max(box.maxLatitude - box.minLatitude, box.maxLongitude - box.minLongitude)
+            var hotspotFilter = AccidentFilter()
+            hotspotFilter.yearFilter = .specific(latestYear)
+            hotspotFilter.maxVisibleRecords = 50_000
+            let hotspotSource = boxSpan <= 0.12 ? store.queryRecords(in: box, filter: hotspotFilter).records : []
             let detectedHotspots = DangerAnalyzer.detectHotspots(
                 from: hotspotSource,
                 minimumCount: 5,
-                targetYear: latestYear
-            )
-            let monitorRecords = store.recordsNear(coordinate: monitorCenter, radiusMeters: 1500.0, filter: neutralFilter)
-            let detectedMonitorHotspots = DangerAnalyzer.detectHotspots(
-                from: monitorRecords,
-                minimumCount: 5,
-                maxHotspots: 30,
                 targetYear: latestYear
             )
             let assessment = DangerAnalyzer.evaluate(
@@ -666,7 +730,9 @@ extension ContentView {
                 accidentsInRadius: nearbyRecords,
                 allSNSReports: visibleSNS,
                 radiusMeters: radius,
-                yearsCovered: max(1, store.significantYears.count)
+                yearsCovered: max(1, store.significantYears.count),
+                scoringAccidents: scoringRecords,
+                scoringRadiusMeters: scoringRadius
             )
 
             await MainActor.run {
@@ -674,8 +740,6 @@ extension ContentView {
                 self.visibleRecords = queryResult.records
                 self.totalMatchedInBox = queryResult.totalMatchedInBox
                 self.hotspots = detectedHotspots
-                self.monitoredHotspots = detectedMonitorHotspots
-                self.locationManager.updateMonitoredHotspots(detectedMonitorHotspots)
                 self.dangerAssessment = assessment
             }
         }
@@ -688,6 +752,7 @@ extension ContentView {
 
         let result = await snsService.fetchLatestFreeSNSReports(existingReports: snsReports)
         snsReports = result.reports
+        lastSNSRefreshAt = Date()
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"
         lastSNSUpdatedText = L10n.format("%@ 更新", formatter.string(from: Date()))
@@ -756,27 +821,100 @@ extension ContentView {
         savedLocations.insert(item, at: 0)
         SavedLocationStore.save(savedLocations)
         newLocationName = ""
-        recordEngagementAction()
+        if savedLocations.count >= 2 {
+            recordEngagementAction()
+        }
+    }
+
+    /// v1.0.4 以前の式で保存されたお気に入りのスコアを、現在の式で計算し直す。
+    private func rescoreSavedLocationsIfNeeded() {
+        let store = dataStore
+        let items = savedLocations
+        guard store.totalCount > 0,
+              items.contains(where: { $0.scoreVersion != SavedLocationItem.currentScoreVersion }) else { return }
+        Task.detached(priority: .utility) {
+            let years = max(1, store.significantYears.count)
+            let updated = items.map { item -> SavedLocationItem in
+                guard item.scoreVersion != SavedLocationItem.currentScoreVersion else { return item }
+                let coord = CLLocationCoordinate2D(latitude: item.latitude, longitude: item.longitude)
+                let neutral = AccidentFilter()
+                let near = store.recordsNear(coordinate: coord, radiusMeters: item.radiusMeters, filter: neutral)
+                let scoringRadius = max(item.radiusMeters, DangerAnalyzer.minimumEffectiveRadiusMeters)
+                let scoring = scoringRadius > item.radiusMeters
+                    ? store.recordsNear(coordinate: coord, radiusMeters: scoringRadius, filter: neutral)
+                    : near
+                let a = DangerAnalyzer.evaluate(
+                    center: coord,
+                    accidentsInRadius: near,
+                    allSNSReports: [],
+                    radiusMeters: item.radiusMeters,
+                    yearsCovered: years,
+                    scoringAccidents: scoring,
+                    scoringRadiusMeters: scoringRadius
+                )
+                return SavedLocationItem(
+                    id: item.id,
+                    name: item.name,
+                    latitude: item.latitude,
+                    longitude: item.longitude,
+                    score: a.score,
+                    levelRawValue: a.level.rawValue,
+                    totalAccidents: a.totalAccidents,
+                    fatalAccidents: a.fatalAccidents,
+                    radiusMeters: item.radiusMeters,
+                    savedAt: item.savedAt
+                )
+            }
+            await MainActor.run {
+                // 計算中に追加・削除された地点を上書きしないよう、id で突き合わせて反映する
+                let rescored = Dictionary(updated.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                savedLocations = savedLocations.map { current in
+                    guard current.scoreVersion != SavedLocationItem.currentScoreVersion,
+                          var item = rescored[current.id] else { return current }
+                    item.name = current.name
+                    return item
+                }
+                SavedLocationStore.save(savedLocations)
+            }
+        }
     }
 
     private func recordEngagementAction() {
+        guard locationManager.isSafeForInterruptions else { return }
         if ReviewPromptManager.recordActionAndShouldRequestReview() {
             requestReview()
             return
         }
-        let isMovingFast = locationManager.currentSpeedMetersPerSecond >= 3.0
         AdMobService.shared.recordActionAndPresentInterstitialIfReady(
-            isMovingFast: isMovingFast,
+            isMovingFast: false,
             isBackgroundMode: locationManager.isBackgroundModeEnabled
         )
     }
 
+    private func scheduleInterstitialCheck() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard locationManager.isSafeForInterruptions else { return }
+            AdMobService.shared.recordActionAndPresentInterstitialIfReady(
+                isMovingFast: false,
+                isBackgroundMode: locationManager.isBackgroundModeEnabled
+            )
+        }
+    }
+
     private func colorForDanger(_ level: DangerLevel) -> Color {
-        switch level {
-        case .safe: return .green
-        case .caution: return .yellow
-        case .warning: return .orange
-        case .critical: return .red
+        level.displayColor
+    }
+}
+
+/// 危険度ランクの色（全画面で共通。白背景で 3:1 以上、隣り合うランクは色相を20°以上離す）
+extension DangerLevel {
+    var displayColor: Color {
+        switch self {
+        case .safe: return Color(red: 0.12, green: 0.55, blue: 0.25)    // 白との比 4.3:1
+        case .caution: return Color(red: 0.60, green: 0.50, blue: 0.0)  // 黄土色 3.9:1（色相50°）
+        case .warning: return Color(red: 0.90, green: 0.40, blue: 0.0)  // 濃い橙 3.4:1（色相27°）
+        case .critical: return .red                                      // 3.5:1
         }
     }
 }

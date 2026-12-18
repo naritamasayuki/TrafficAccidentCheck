@@ -25,6 +25,11 @@ struct FallbackMapKitView: View {
     @State private var currentSpan = MKCoordinateSpan(latitudeDelta: 0.0025, longitudeDelta: 0.0025)
     @State private var isProgrammaticMove = false
 
+    /// 地図に一度に描く最大件数（取得件数もこれに合わせる）
+    nonisolated static func maxDrawnRecords(for mode: MapDisplayMode) -> Int {
+        mode == .heatmap ? 450 : 300
+    }
+
     var body: some View {
         Map(position: $position) {
             UserAnnotation()
@@ -56,7 +61,7 @@ struct FallbackMapKitView: View {
             }
 
             // 公式事故データ（ピン表示またはヒートマップサークル）
-            ForEach(records.prefix(displayMode == .heatmap ? 450 : 300)) { rec in
+            ForEach(records.prefix(Self.maxDrawnRecords(for: displayMode))) { rec in
                 let markerColor: Color = {
                     switch rec.severityLevel {
                     case .fatal: return .red
@@ -65,7 +70,9 @@ struct FallbackMapKitView: View {
                     }
                 }()
                 if displayMode == .heatmap {
-                    let radius: Double = rec.severityLevel == .fatal ? 120 : (rec.severityLevel == .multipleInjury ? 85 : 60)
+                    let base: Double = rec.severityLevel == .fatal ? 120 : (rec.severityLevel == .multipleInjury ? 85 : 60)
+                    // 広域表示でも点が見えるよう、画面の縦幅のおよそ1%を下限にする（緯度1° ≒ 111km）
+                    let radius = max(base, currentSpan.latitudeDelta * 111_000 * 0.01 * base / 60)
                     let opacity: Double = rec.severityLevel == .fatal ? 0.35 : (rec.severityLevel == .multipleInjury ? 0.24 : 0.18)
                     MapCircle(center: rec.coordinate, radius: radius)
                         .foregroundStyle(markerColor.opacity(opacity))
@@ -116,7 +123,6 @@ struct FallbackMapKitView: View {
             }
         }
         .mapControls {
-            MapUserLocationButton()
             MapCompass()
             MapScaleView()
         }
