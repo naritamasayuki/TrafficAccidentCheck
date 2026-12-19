@@ -123,7 +123,9 @@ struct CoreTestRunner {
         )
         assert(eval100.score == eval300.score && eval100.totalAccidents == 0, "100m圏の面積下限スコア補正が不正です")
         assert(SavedLocationItem.currentScoreVersion == 2, "SavedLocationItemのスコアバージョンが不正です")
-        print("[OK] 正常系: 100mスコア補正＆SavedLocationItemバージョン検証成功")
+        assert(SafetyGoodsRecommendation.japanAssociateTag == "trafficaccident-22", "Amazon個別トラッキングIDが不正です")
+        assert(InsuranceAffiliateConfig.configuredURL() == nil, "未設定時の保険URLはnilであるべきです")
+        print("[OK] 正常系: 100mスコア補正＆SavedLocationItemバージョン＆収益化設定検証成功")
 
         print("=== 全テスト PASS ===")
     }

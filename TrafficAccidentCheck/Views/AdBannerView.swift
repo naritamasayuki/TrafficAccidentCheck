@@ -34,6 +34,11 @@ final class AdMobService: ObservableObject {
     private var sessionShownCount = 0
     private let sessionStartedAt = Date()
 
+    // リワード広告管理（ユーザーが任意で Pro 機能を一時開放したい場合のみ表示）
+    private var rewardedAd: RewardedAd?
+    @Published private(set) var isLoadingRewarded = false
+    @Published private(set) var isRewardedReady = false
+
     private init() {
         self.configuration = AdMobConfiguration.current()
     }
@@ -194,20 +199,25 @@ final class AdMobService: ObservableObject {
                 self.isStartingSDK = false
                 self.isInitialized = true
                 self.loadInterstitialIfNeeded()
+                self.loadRewardedIfNeeded()
             }
         }
     }
 
     /// インタースティシャル広告をバックグラウンドで事前読み込みする（失敗時もアプリ動作を妨げない）。
     func loadInterstitialIfNeeded() {
-        guard isInitialized, canRequestAds, interstitialAd == nil, !isLoadingInterstitial else { return }
+        guard isInitialized,
+              canRequestAds,
+              !StorePurchaseManager.shared.shouldHideAds,
+              interstitialAd == nil,
+              !isLoadingInterstitial else { return }
         isLoadingInterstitial = true
         let unitID = configuration.interstitialUnitID
 
         Task { @MainActor in
             do {
                 let loaded = try await InterstitialAd.load(with: unitID, request: Request())
-                if self.canRequestAds {
+                if self.canRequestAds, !StorePurchaseManager.shared.shouldHideAds {
                     self.interstitialAd = loaded
                     AppLogger.ad.info("AdMob インタースティシャル広告の事前読み込みに成功しました")
                 }
@@ -215,6 +225,81 @@ final class AdMobService: ObservableObject {
                 AppLogger.logError(AppLogger.ad, context: "AdMob インタースティシャル広告の読み込み失敗", error: error)
             }
             self.isLoadingInterstitial = false
+        }
+    }
+
+    /// リワード広告を事前読み込みする。
+    func loadRewardedIfNeeded() {
+        guard isInitialized, canRequestAds, rewardedAd == nil, !isLoadingRewarded else { return }
+        isLoadingRewarded = true
+        let unitID = configuration.rewardedUnitID
+
+        Task { @MainActor in
+            do {
+                let loaded = try await RewardedAd.load(with: unitID, request: Request())
+                if self.canRequestAds {
+                    self.rewardedAd = loaded
+                    self.isRewardedReady = true
+                    AppLogger.ad.info("AdMob リワード広告の事前読み込みに成功しました")
+                }
+            } catch {
+                AppLogger.logError(AppLogger.ad, context: "AdMob リワード広告の読み込み失敗", error: error)
+            }
+            self.isLoadingRewarded = false
+        }
+    }
+
+    /// ユーザーの任意操作によりリワード広告を表示し、視聴完了時に報酬ハンドラを実行する。
+    func presentRewardedAd(onRewardEarned: @escaping @MainActor () -> Void, onFailed: (@MainActor () -> Void)? = nil) {
+        guard canRequestAds,
+              let rootVC = Self.findKeyRootViewController() else {
+            onFailed?()
+            return
+        }
+
+        // 最前面に表示中のシートがあればその上から提示する
+        var topVC = rootVC
+        while let presented = topVC.presentedViewController {
+            topVC = presented
+        }
+
+        if let ad = rewardedAd {
+            self.rewardedAd = nil
+            self.isRewardedReady = false
+            ad.present(from: topVC) {
+                Task { @MainActor in
+                    onRewardEarned()
+                }
+            }
+            loadRewardedIfNeeded()
+            return
+        }
+
+        // 未読み込みの場合はその場でロードして表示を試みる
+        guard !isLoadingRewarded else {
+            onFailed?()
+            return
+        }
+        isLoadingRewarded = true
+        let unitID = configuration.rewardedUnitID
+        Task { @MainActor in
+            defer { self.isLoadingRewarded = false }
+            do {
+                let loaded = try await RewardedAd.load(with: unitID, request: Request())
+                guard self.canRequestAds else {
+                    onFailed?()
+                    return
+                }
+                loaded.present(from: topVC) {
+                    Task { @MainActor in
+                        onRewardEarned()
+                    }
+                }
+                self.loadRewardedIfNeeded()
+            } catch {
+                AppLogger.logError(AppLogger.ad, context: "AdMob リワード広告の即時読み込み失敗", error: error)
+                onFailed?()
+            }
         }
     }
 
@@ -230,7 +315,7 @@ final class AdMobService: ObservableObject {
     /// 診断や地点移動などの区切りアクションを記録し、頻度条件を満たした場合のみ控えめにインタースティシャル広告を表示する。
     /// 走行中（高速移動中）およびバックグラウンドモード中は安全のため表示を抑止する。
     func recordActionAndPresentInterstitialIfReady(isMovingFast: Bool = false, isBackgroundMode: Bool = false) {
-        guard canRequestAds, !isMovingFast, !isBackgroundMode else { return }
+        guard canRequestAds, !StorePurchaseManager.shared.shouldHideAds, !isMovingFast, !isBackgroundMode else { return }
         diagnosisActionCount += 1
         guard diagnosisActionCount % interstitialIntervalCount == 0 else { return }
 
@@ -388,6 +473,7 @@ struct AdBannerContainerView: View {
     var isSafeForInterruptions: Bool = true
 
     @ObservedObject private var adService = AdMobService.shared
+    @ObservedObject private var purchaseManager = StorePurchaseManager.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var isAdLoaded = false
     @State private var isLoadInFlight = false
@@ -397,6 +483,14 @@ struct AdBannerContainerView: View {
     @State private var reloadTrigger = 0
 
     var body: some View {
+        if purchaseManager.shouldHideAds {
+            EmptyView()
+        } else {
+            bannerBody
+        }
+    }
+
+    private var bannerBody: some View {
         GeometryReader { proxy in
             let containerWidth = max(320, proxy.size.width)
             let adaptiveHeight = max(52, ceil(largeAnchoredAdaptiveBanner(width: containerWidth).size.height))
@@ -454,6 +548,7 @@ struct AdBannerContainerView: View {
             adService.startAdFlowAfterActive()
             guard adService.isInitialized,
                   adService.canRequestAds,
+                  !purchaseManager.shouldHideAds,
                   !isAdLoaded,
                   !isLoadInFlight,
                   isSafeForInterruptions,
@@ -461,6 +556,149 @@ struct AdBannerContainerView: View {
             lastForegroundReloadAt = Date()
             reloadTrigger += 1
         }
+    }
+}
+
+/// 停止中シート（お気に入り比較・事故詳細等）の末尾に表示するコンパクトなネイティブ広告カード。
+/// 「広告」バッジを明示し、購入済み・同意なし・走行中は自動的に非表示になる。
+struct NativeAdCardView: View {
+    var isSafeForInterruptions: Bool = true
+
+    @ObservedObject private var adService = AdMobService.shared
+    @ObservedObject private var purchaseManager = StorePurchaseManager.shared
+    @StateObject private var loader = NativeAdCardLoader()
+
+    var body: some View {
+        if !purchaseManager.shouldHideAds,
+           adService.isInitialized,
+           adService.canRequestAds,
+           isSafeForInterruptions {
+            Group {
+                if let nativeAd = loader.nativeAd {
+                    GADNativeAdRepresentableView(nativeAd: nativeAd)
+                        .frame(minHeight: 112)
+                }
+            }
+            .onAppear {
+                loader.loadIfNeeded(adUnitID: adService.configuration.nativeUnitID)
+            }
+        }
+    }
+}
+
+@MainActor
+private final class NativeAdCardLoader: NSObject, ObservableObject, NativeAdLoaderDelegate {
+    @Published var nativeAd: NativeAd?
+    private var adLoader: AdLoader?
+    private var isLoading = false
+
+    func loadIfNeeded(adUnitID: String) {
+        guard nativeAd == nil, !isLoading else { return }
+        isLoading = true
+        let loader = AdLoader(
+            adUnitID: adUnitID,
+            rootViewController: nil,
+            adTypes: [.native],
+            options: nil
+        )
+        loader.delegate = self
+        self.adLoader = loader
+        loader.load(Request())
+    }
+
+    nonisolated func adLoader(_ adLoader: AdLoader, didReceive nativeAd: NativeAd) {
+        Task { @MainActor in
+            self.nativeAd = nativeAd
+            self.isLoading = false
+        }
+    }
+
+    nonisolated func adLoader(_ adLoader: AdLoader, didFailToReceiveAdWithError error: Error) {
+        Task { @MainActor in
+            self.isLoading = false
+            AppLogger.logError(AppLogger.ad, context: "AdMob ネイティブ広告読み込み失敗", error: error)
+        }
+    }
+}
+
+private struct GADNativeAdRepresentableView: UIViewRepresentable {
+    let nativeAd: NativeAd
+
+    func makeUIView(context: Context) -> NativeAdView {
+        let adView = NativeAdView()
+        adView.backgroundColor = .secondarySystemBackground
+        adView.layer.cornerRadius = 12
+        adView.clipsToBounds = true
+
+        let badge = UILabel()
+        badge.text = L10n.tr("広告")
+        badge.font = .systemFont(ofSize: 10, weight: .bold)
+        badge.textColor = .white
+        badge.backgroundColor = .systemOrange
+        badge.layer.cornerRadius = 4
+        badge.clipsToBounds = true
+        badge.textAlignment = .center
+        badge.translatesAutoresizingMaskIntoConstraints = false
+
+        let headline = UILabel()
+        headline.font = .preferredFont(forTextStyle: .subheadline)
+        headline.numberOfLines = 1
+        headline.translatesAutoresizingMaskIntoConstraints = false
+
+        let body = UILabel()
+        body.font = .preferredFont(forTextStyle: .caption1)
+        body.textColor = .secondaryLabel
+        body.numberOfLines = 2
+        body.translatesAutoresizingMaskIntoConstraints = false
+
+        var ctaConfig = UIButton.Configuration.filled()
+        ctaConfig.baseBackgroundColor = .systemBlue
+        ctaConfig.baseForegroundColor = .white
+        ctaConfig.cornerStyle = .medium
+        ctaConfig.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+        let cta = UIButton(configuration: ctaConfig)
+        cta.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        cta.isUserInteractionEnabled = false
+        cta.translatesAutoresizingMaskIntoConstraints = false
+
+        adView.addSubview(badge)
+        adView.addSubview(headline)
+        adView.addSubview(body)
+        adView.addSubview(cta)
+
+        adView.headlineView = headline
+        adView.bodyView = body
+        adView.callToActionView = cta
+
+        NSLayoutConstraint.activate([
+            badge.topAnchor.constraint(equalTo: adView.topAnchor, constant: 10),
+            badge.leadingAnchor.constraint(equalTo: adView.leadingAnchor, constant: 12),
+            badge.widthAnchor.constraint(greaterThanOrEqualToConstant: 28),
+            badge.heightAnchor.constraint(equalToConstant: 16),
+
+            headline.centerYAnchor.constraint(equalTo: badge.centerYAnchor),
+            headline.leadingAnchor.constraint(equalTo: badge.trailingAnchor, constant: 8),
+            headline.trailingAnchor.constraint(equalTo: adView.trailingAnchor, constant: -12),
+
+            body.topAnchor.constraint(equalTo: badge.bottomAnchor, constant: 6),
+            body.leadingAnchor.constraint(equalTo: adView.leadingAnchor, constant: 12),
+            body.trailingAnchor.constraint(equalTo: cta.leadingAnchor, constant: -10),
+            body.bottomAnchor.constraint(lessThanOrEqualTo: adView.bottomAnchor, constant: -10),
+
+            cta.trailingAnchor.constraint(equalTo: adView.trailingAnchor, constant: -12),
+            cta.centerYAnchor.constraint(equalTo: body.centerYAnchor)
+        ])
+
+        return adView
+    }
+
+    func updateUIView(_ adView: NativeAdView, context: Context) {
+        (adView.headlineView as? UILabel)?.text = nativeAd.headline
+        (adView.bodyView as? UILabel)?.text = nativeAd.body
+        adView.bodyView?.isHidden = nativeAd.body == nil
+        (adView.callToActionView as? UIButton)?.setTitle(nativeAd.callToAction, for: .normal)
+        adView.callToActionView?.isHidden = nativeAd.callToAction == nil
+        adView.nativeAd = nativeAd
     }
 }
 

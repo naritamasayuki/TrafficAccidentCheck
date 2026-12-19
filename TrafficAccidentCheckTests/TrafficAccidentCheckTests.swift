@@ -842,4 +842,20 @@ final class TrafficAccidentCheckTests: XCTestCase {
         XCTAssertTrue(guardState.isSafeForInterruptions(now: stoppedTime.addingTimeInterval(1), isFollowingUser: true, isAlertActive: false))
         XCTAssertFalse(guardState.isSafeForInterruptions(now: stoppedTime.addingTimeInterval(1), isFollowingUser: true, isAlertActive: true))
     }
+
+    func testAdMobConfigAndAmazonTagForMonetization() {
+        let cfg = AdMobConfiguration(
+            rawAppID: "ca-app-pub-1234567890123456~1234567890",
+            rawBannerUnitID: "ca-app-pub-1234567890123456/0987654321",
+            rawInterstitialUnitID: "ca-app-pub-1234567890123456/1122334455",
+            rawRewardedUnitID: "ca-app-pub-1234567890123456/2233445566",
+            rawNativeUnitID: "ca-app-pub-1234567890123456/3344556677",
+            forceTestMode: false
+        )
+        XCTAssertFalse(cfg.isUsingTestAds)
+        XCTAssertEqual(cfg.rewardedUnitID, "ca-app-pub-1234567890123456/2233445566")
+        XCTAssertEqual(cfg.nativeUnitID, "ca-app-pub-1234567890123456/3344556677")
+        XCTAssertEqual(SafetyGoodsRecommendation.japanAssociateTag, "trafficaccident-22")
+        XCTAssertNil(InsuranceAffiliateConfig.configuredURL())
+    }
 }

@@ -133,6 +133,12 @@ struct AccidentDetailSheet: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
+
+                Section {
+                    NativeAdCardView()
+                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                        .listRowBackground(Color.clear)
+                }
             }
             .navigationTitle("事故詳細")
             .navigationBarTitleDisplayMode(.inline)
@@ -261,6 +267,7 @@ struct FilterSheet: View {
     let onSimulateHotspotAlert: () -> Void
     var onOpenBugReport: (() -> Void)?
     @ObservedObject private var adService = AdMobService.shared
+    @ObservedObject private var purchaseManager = StorePurchaseManager.shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var isShowingFirstResetAlert = false
@@ -461,8 +468,83 @@ struct FilterSheet: View {
                     }
                 }
 
-                if adService.isPrivacyOptionsRequired {
-                    Section("広告") {
+                Section("プレミアム・広告設定") {
+                    if purchaseManager.shouldHideAds {
+                        Label(
+                            purchaseManager.isProActive ? "事故マップ Pro ご利用中" : "広告非表示オプション 購入済み",
+                            systemImage: "checkmark.seal.fill"
+                        )
+                        .foregroundStyle(.green)
+                    } else {
+                        if let removeAds = purchaseManager.removeAdsProduct {
+                            Button {
+                                Task { await purchaseManager.purchase(removeAds) }
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("広告を完全に非表示にする（買い切り）")
+                                            .font(.subheadline.bold())
+                                        Text("バナー・全画面広告を永久に非表示にします")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text(removeAds.displayPrice)
+                                        .font(.subheadline.bold())
+                                }
+                            }
+                            .disabled(purchaseManager.isPurchasing)
+                        }
+
+                        if let proYearly = purchaseManager.proYearlyProduct {
+                            Button {
+                                Task { await purchaseManager.purchase(proYearly) }
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("事故マップ Pro（年額プラン）")
+                                            .font(.subheadline.bold())
+                                        Text("広告非表示＋地点安全レポートPDF出力")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text("\(proYearly.displayPrice)/年")
+                                        .font(.subheadline.bold())
+                                }
+                            }
+                            .disabled(purchaseManager.isPurchasing)
+                        }
+
+                        if purchaseManager.removeAdsProduct == nil && purchaseManager.proYearlyProduct == nil {
+                            Button {
+                                Task { await purchaseManager.loadProducts() }
+                            } label: {
+                                Label(
+                                    purchaseManager.isLoadingProducts ? "ストア情報を読み込み中..." : "有料プラン情報を再読み込み",
+                                    systemImage: "arrow.clockwise"
+                                )
+                                .font(.subheadline)
+                            }
+                            .disabled(purchaseManager.isLoadingProducts)
+                        }
+                    }
+
+                    Button {
+                        Task { await purchaseManager.restorePurchases() }
+                    } label: {
+                        Label("購入履歴を復元する", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.subheadline)
+                    }
+                    .disabled(purchaseManager.isPurchasing)
+
+                    if let error = purchaseManager.errorMessage {
+                        Text(error)
+                            .font(.caption2)
+                            .foregroundStyle(.red)
+                    }
+
+                    if adService.isPrivacyOptionsRequired {
                         Button {
                             Task { await adService.presentPrivacyOptionsForm() }
                         } label: {
@@ -569,7 +651,7 @@ struct SafetyReportShareSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var renderedImage: UIImage?
 
-    private static let appStoreShareURL = "https://apps.apple.com/search?term=%E4%BA%8B%E6%95%85%E3%83%9E%E3%83%83%E3%83%97+%E4%BA%A4%E9%80%9A%E4%BA%8B%E6%95%85%E3%83%81%E3%82%A7%E3%83%83%E3%82%AF"
+    private static let appStoreShareURL = "https://apps.apple.com/app/id6837464032?ct=share_card&mt=8"
 
     var body: some View {
         NavigationStack {
@@ -739,8 +821,11 @@ struct SavedLocationsSheet: View {
     let onSelectLocation: (SavedLocationItem) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var purchaseManager = StorePurchaseManager.shared
     @State private var isShowingFirstClearAlert = false
     @State private var isShowingSecondClearAlert = false
+    @State private var pdfReportURL: URL?
+    @State private var rewardErrorMessage: String?
 
     private var sortedLocations: [SavedLocationItem] {
         savedLocations.sorted { lhs, rhs in
@@ -805,12 +890,89 @@ struct SavedLocationsSheet: View {
                             Text("危険度スコアが高い順に表示（タップで地図へ移動）")
                         }
 
+                        Section("Pro 機能・地点レポート（PDF）") {
+                            if purchaseManager.isProFeatureUnlocked {
+                                if let pdfURL = pdfReportURL {
+                                    ShareLink(item: pdfURL) {
+                                        Label("地点危険度比較レポート（PDF）を共有", systemImage: "doc.richtext.fill")
+                                            .font(.subheadline.bold())
+                                    }
+                                } else {
+                                    Button {
+                                        pdfReportURL = generateComparisonPDF()
+                                    } label: {
+                                        Label("地点危険度比較レポート（PDF）を作成", systemImage: "doc.badge.plus")
+                                            .font(.subheadline.bold())
+                                    }
+                                }
+                            } else {
+                                Button {
+                                    rewardErrorMessage = nil
+                                    AdMobService.shared.presentRewardedAd(
+                                        onRewardEarned: {
+                                            purchaseManager.grantRewardedUnlock(hours: 24)
+                                            pdfReportURL = generateComparisonPDF()
+                                        },
+                                        onFailed: {
+                                            rewardErrorMessage = L10n.tr("現在動画広告を読み込めませんでした。時間をおいて再度お試しください。")
+                                        }
+                                    )
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Label("動画広告を見て24時間PDFレポートを解放", systemImage: "play.rectangle.fill")
+                                            .font(.subheadline.bold())
+                                        Text("通勤・通学路や引っ越し候補の比較表をPDFで保存・共有できます（Proプランでも利用可）")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+
+                            if let rewardErrorMessage {
+                                Text(rewardErrorMessage)
+                                    .font(.caption2)
+                                    .foregroundStyle(.red)
+                            }
+                        }
+
+                        if let insuranceURL = InsuranceAffiliateConfig.configuredURL() {
+                            Section("自動車保険・運転リスク対策（PR）") {
+                                Link(destination: insuranceURL) {
+                                    HStack(spacing: 10) {
+                                        Text("PR")
+                                            .font(.caption2.bold())
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 2)
+                                            .background(Color.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
+                                            .foregroundStyle(.orange)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("自動車保険の一括見積もり・補償見直し")
+                                                .font(.subheadline.bold())
+                                                .foregroundStyle(.primary)
+                                            Text("事故リスクの高いエリアを走る前に補償内容を確認できます")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "arrow.up.right.square")
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+
                         Section {
                             Button(role: .destructive) {
                                 isShowingFirstClearAlert = true
                             } label: {
                                 Label("お気に入り地点をすべて削除", systemImage: "trash")
                             }
+                        }
+
+                        Section {
+                            NativeAdCardView()
+                                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                                .listRowBackground(Color.clear)
                         }
                     }
                 }
@@ -844,6 +1006,49 @@ struct SavedLocationsSheet: View {
 
     private func colorFor(_ level: DangerLevel) -> Color {
         level.displayColor
+    }
+
+    private func generateComparisonPDF() -> URL? {
+        let pageRect = CGRect(x: 0, y: 0, width: 595, height: 842)
+        let renderer = UIGraphicsPDFRenderer(bounds: pageRect)
+        let data = renderer.pdfData { context in
+            context.beginPage()
+            let titleAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.boldSystemFont(ofSize: 18),
+                .foregroundColor: UIColor.label
+            ]
+            let bodyAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 11),
+                .foregroundColor: UIColor.darkGray
+            ]
+            let header = L10n.tr("事故マップ - お気に入り地点危険度比較レポート")
+            header.draw(in: CGRect(x: 36, y: 36, width: 523, height: 28), withAttributes: titleAttrs)
+
+            let dateText = DateFormatter.localizedString(from: Date(), dateStyle: .medium, timeStyle: .short)
+            dateText.draw(in: CGRect(x: 36, y: 66, width: 523, height: 18), withAttributes: bodyAttrs)
+
+            var y: CGFloat = 96
+            for (index, item) in sortedLocations.enumerated() {
+                if y > 780 {
+                    context.beginPage()
+                    y = 40
+                }
+                let r = Int(item.radiusMeters)
+                let radiusText = r >= 1000 ? "\(r / 1000)km" : "\(r)m"
+                let line = "\(index + 1). \(item.name)  |  \(item.score)/100 (\(item.dangerLevel.localizedName))  |  \(radiusText): \(item.totalAccidents)件（死亡 \(item.fatalAccidents)件）"
+                line.draw(in: CGRect(x: 36, y: y, width: 523, height: 22), withAttributes: bodyAttrs)
+                y += 24
+            }
+        }
+
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("TrafficSafetyReport.pdf")
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            AppLogger.logError(AppLogger.data, context: "PDF レポート書き出しエラー", error: error)
+            return nil
+        }
     }
 }
 

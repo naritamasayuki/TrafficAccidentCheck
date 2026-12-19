@@ -9,6 +9,10 @@ struct AdMobConfiguration: Equatable, Sendable {
     static let officialTestBannerUnitID = "ca-app-pub-3940256099942544/2435281174"
     /// Google 公式の iOS テスト用インタースティシャル広告ユニット ID
     static let officialTestInterstitialUnitID = "ca-app-pub-3940256099942544/4411468910"
+    /// Google 公式の iOS テスト用リワード広告ユニット ID
+    static let officialTestRewardedUnitID = "ca-app-pub-3940256099942544/1712485313"
+    /// Google 公式の iOS テスト用ネイティブアドバンス広告ユニット ID
+    static let officialTestNativeUnitID = "ca-app-pub-3940256099942544/3986624511"
 
     /// 有効化された AdMob アプリ ID
     let appID: String
@@ -16,6 +20,10 @@ struct AdMobConfiguration: Equatable, Sendable {
     let bannerUnitID: String
     /// 有効化されたインタースティシャル広告ユニット ID
     let interstitialUnitID: String
+    /// 有効化されたリワード広告ユニット ID
+    let rewardedUnitID: String
+    /// 有効化されたネイティブ広告ユニット ID
+    let nativeUnitID: String
     /// 現在テスト広告モードで動作しているかどうか
     let isUsingTestAds: Bool
 
@@ -24,16 +32,22 @@ struct AdMobConfiguration: Equatable, Sendable {
     ///   - rawAppID: `GADApplicationIdentifier` または環境変数の値
     ///   - rawBannerUnitID: `AdMobBannerUnitID` または環境変数の値
     ///   - rawInterstitialUnitID: `AdMobInterstitialUnitID` または環境変数の値
+    ///   - rawRewardedUnitID: `AdMobRewardedUnitID` または環境変数の値
+    ///   - rawNativeUnitID: `AdMobNativeUnitID` または環境変数の値
     ///   - forceTestMode: `DEBUG` ビルド時など、強制的にテスト広告を使用する場合は `true`
     init(
         rawAppID: String?,
         rawBannerUnitID: String?,
         rawInterstitialUnitID: String? = nil,
+        rawRewardedUnitID: String? = nil,
+        rawNativeUnitID: String? = nil,
         forceTestMode: Bool
     ) {
         let cleanedAppID = rawAppID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let cleanedUnitID = rawBannerUnitID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let cleanedInterstitialID = rawInterstitialUnitID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let cleanedRewardedID = rawRewardedUnitID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let cleanedNativeID = rawNativeUnitID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
         let validAppID = Self.isValidAppID(cleanedAppID) ? cleanedAppID : Self.officialTestAppID
         self.appID = validAppID
@@ -41,6 +55,8 @@ struct AdMobConfiguration: Equatable, Sendable {
         if forceTestMode {
             self.bannerUnitID = Self.officialTestBannerUnitID
             self.interstitialUnitID = Self.officialTestInterstitialUnitID
+            self.rewardedUnitID = Self.officialTestRewardedUnitID
+            self.nativeUnitID = Self.officialTestNativeUnitID
             self.isUsingTestAds = true
         } else {
             let isBannerTest: Bool
@@ -59,6 +75,12 @@ struct AdMobConfiguration: Equatable, Sendable {
                 self.interstitialUnitID = Self.officialTestInterstitialUnitID
                 isInterstitialTest = true
             }
+            let isRewardedValid = Self.isValidBannerUnitID(cleanedRewardedID)
+            self.rewardedUnitID = isRewardedValid ? cleanedRewardedID : Self.officialTestRewardedUnitID
+
+            let isNativeValid = Self.isValidBannerUnitID(cleanedNativeID)
+            self.nativeUnitID = isNativeValid ? cleanedNativeID : Self.officialTestNativeUnitID
+
             self.isUsingTestAds = isBannerTest || isInterstitialTest
         }
     }
@@ -71,6 +93,10 @@ struct AdMobConfiguration: Equatable, Sendable {
         let plistUnitID = bundle.object(forInfoDictionaryKey: "AdMobBannerUnitID") as? String
         let envInterstitialID = ProcessInfo.processInfo.environment["ADMOB_INTERSTITIAL_UNIT_ID"]
         let plistInterstitialID = bundle.object(forInfoDictionaryKey: "AdMobInterstitialUnitID") as? String
+        let envRewardedID = ProcessInfo.processInfo.environment["ADMOB_REWARDED_UNIT_ID"]
+        let plistRewardedID = bundle.object(forInfoDictionaryKey: "AdMobRewardedUnitID") as? String
+        let envNativeID = ProcessInfo.processInfo.environment["ADMOB_NATIVE_UNIT_ID"]
+        let plistNativeID = bundle.object(forInfoDictionaryKey: "AdMobNativeUnitID") as? String
 
         #if DEBUG
         let isDebug = true
@@ -82,6 +108,8 @@ struct AdMobConfiguration: Equatable, Sendable {
             rawAppID: (envAppID?.isEmpty == false) ? envAppID : plistAppID,
             rawBannerUnitID: (envUnitID?.isEmpty == false) ? envUnitID : plistUnitID,
             rawInterstitialUnitID: (envInterstitialID?.isEmpty == false) ? envInterstitialID : plistInterstitialID,
+            rawRewardedUnitID: (envRewardedID?.isEmpty == false) ? envRewardedID : plistRewardedID,
+            rawNativeUnitID: (envNativeID?.isEmpty == false) ? envNativeID : plistNativeID,
             forceTestMode: isDebug
         )
     }
@@ -128,8 +156,8 @@ struct AdMobConfiguration: Equatable, Sendable {
 /// Amazon アソシエイト（物販アフィリエイト）による交通安全グッズ購入導線を管理するモデル。
 /// 景品表示法（ステマ規制）に配慮し、UI 側では必ず `PR` 表記と併せて表示する。
 struct SafetyGoodsRecommendation: Identifiable, Equatable, Sendable {
-    /// 共通 Amazon アソシエイト ID（日本・Amazon.co.jp）
-    static let japanAssociateTag = "shirokumacamp-22"
+    /// 交通事故チェックアプリ専用の Amazon アソシエイト トラッキング ID（日本・Amazon.co.jp）
+    static let japanAssociateTag = "trafficaccident-22"
 
     let id: String
     let titleKey: String
@@ -232,6 +260,26 @@ struct SafetyGoodsRecommendation: Identifiable, Equatable, Sendable {
             return true
         }
         return false
+    }
+}
+
+/// 自動車保険一括見積もり等の提携アフィリエイト導線設定（PR表記必須）。
+/// `Info.plist` の `InsuranceAffiliateURL`（または環境変数 `INSURANCE_AFFILIATE_URL`）に
+/// 提携ASPで発行した有効な `https://` URL が設定されている場合のみ表示する。
+enum InsuranceAffiliateConfig: Sendable {
+    static func configuredURL(bundle: Bundle = .main) -> URL? {
+        let envURL = ProcessInfo.processInfo.environment["INSURANCE_AFFILIATE_URL"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let plistURL = (bundle.object(forInfoDictionaryKey: "InsuranceAffiliateURL") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = (envURL?.isEmpty == false) ? envURL : plistURL
+        guard let raw,
+              !raw.isEmpty,
+              !raw.contains("$("),
+              let url = URL(string: raw),
+              url.scheme?.lowercased() == "https" else {
+            return nil
+        }
+        return url
     }
 }
 

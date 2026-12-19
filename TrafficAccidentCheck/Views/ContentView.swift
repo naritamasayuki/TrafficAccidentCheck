@@ -741,6 +741,7 @@ extension ContentView {
                 self.totalMatchedInBox = queryResult.totalMatchedInBox
                 self.hotspots = detectedHotspots
                 self.dangerAssessment = assessment
+                WidgetSnapshotStore.save(assessment, isCurrentLocation: self.isDiagnosingCurrentLocation)
             }
         }
     }
