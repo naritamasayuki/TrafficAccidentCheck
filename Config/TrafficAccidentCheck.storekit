@@ -1,0 +1,92 @@
+{
+  "identifier" : "A1B2C3D4-E5F6-47A8-9B0C-1D2E3F4A5B6C",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "500",
+      "familyShareable" : false,
+      "internalID" : "6849424076",
+      "localizations" : [
+        {
+          "description" : "アプリ内のすべての広告を永久に非表示にします。",
+          "displayName" : "広告非表示",
+          "locale" : "ja"
+        },
+        {
+          "description" : "Permanently hides all banner and interstitial ads in the app.",
+          "displayName" : "Remove Ads",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.narita.TrafficAccidentCheck.removeAds",
+      "referenceName" : "広告非表示",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6837464032",
+    "_developerTeamID" : "4KR684T6KV",
+    "_lastSynchronizedDate" : 787800000,
+    "_locale" : "ja_JP",
+    "_storefront" : "JPN",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "22725650",
+      "localizations" : [
+        {
+          "description" : "",
+          "displayName" : "事故マップ Pro",
+          "locale" : "ja"
+        },
+        {
+          "description" : "",
+          "displayName" : "Traffic Map Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "name" : "事故マップ Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "1500",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6849424918",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "すべての広告を非表示にし、地点レポートPDF出力を開放します。",
+              "displayName" : "事故マップ Pro 年額",
+              "locale" : "ja"
+            },
+            {
+              "description" : "Hides all ads and unlocks Location Safety PDF Reports.",
+              "displayName" : "Traffic Map Pro Annual",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.narita.TrafficAccidentCheck.pro.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "事故マップ Pro 年額",
+          "subscriptionGroupID" : "22725650",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}
