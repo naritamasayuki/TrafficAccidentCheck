@@ -240,6 +240,21 @@ struct SNSReportDetailSheet: View {
                                 .font(.subheadline)
                         }
                     }
+
+                    Button {
+                        if let reportURL = Self.buildReportMailURL(for: report) {
+                            openURL(reportURL) { accepted in
+                                if !accepted, let fallbackURL = URL(string: "https://naritamasayuki.github.io/TrafficAccidentCheck/feedback.html") {
+                                    openURL(fallbackURL)
+                                }
+                            }
+                        } else if let fallbackURL = URL(string: "https://naritamasayuki.github.io/TrafficAccidentCheck/feedback.html") {
+                            openURL(fallbackURL)
+                        }
+                    } label: {
+                        Label("この投稿の不適切・誤報を報告する", systemImage: "flag.fill")
+                            .font(.subheadline)
+                    }
                 }
             }
             .navigationTitle("SNS・速報詳細（未確認）")
@@ -250,6 +265,17 @@ struct SNSReportDetailSheet: View {
                 }
             }
         }
+    }
+
+    private static func buildReportMailURL(for report: SNSAccidentReport) -> URL? {
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = "doronko.narunaru@gmail.com"
+        components.queryItems = [
+            URLQueryItem(name: "subject", value: "[不適切・誤報投稿の報告] \(report.id)"),
+            URLQueryItem(name: "body", value: "出典: \(report.sourceName)\nURL: \(report.sourceURL)\n報告理由: ")
+        ]
+        return components.url
     }
 }
 
@@ -542,6 +568,21 @@ struct FilterSheet: View {
                         Text(error)
                             .font(.caption2)
                             .foregroundStyle(.red)
+                    }
+
+                    Text("Pro年額プランは購入確認時にApple IDへ請求され、現在の期間終了の24時間前までに自動更新をオフにしない限り自動更新されます。購入後はApp Storeのアカウント設定から管理・解約できます。")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+
+                    HStack(spacing: 16) {
+                        if let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/") {
+                            Link("利用規約（EULA）", destination: termsURL)
+                                .font(.caption2)
+                        }
+                        if let privacyURL = URL(string: "https://naritamasayuki.github.io/TrafficAccidentCheck/privacy-policy.html") {
+                            Link("プライバシーポリシー", destination: privacyURL)
+                                .font(.caption2)
+                        }
                     }
 
                     if adService.isPrivacyOptionsRequired {
