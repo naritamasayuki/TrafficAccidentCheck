@@ -12470,6 +12470,557 @@
           }
         }
       }
+    },
+    "事故マップへようこそ": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事故マップへようこそ"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welcome to Traffic Map"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "欢迎使用事故地图"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歡迎使用事故地圖"
+          }
+        }
+      }
+    },
+    "警察庁の交通事故統計オープンデータをもとに、身近な交差点や通学路の危険度を確認できる安全サポートアプリです。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "警察庁の交通事故統計オープンデータをもとに、身近な交差点や通学路の危険度を確認できる安全サポートアプリです。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A safety support app using National Police Agency open data to visualize risk levels at nearby intersections and school routes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基于日本警察厅交通事故统计开放数据，可视化附近路口及上学路风险的安全辅助应用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基於日本警察廳交通事故統計開放資料，視覺化附近路口及上學路風險的安全輔助應用。"
+          }
+        }
+      }
+    },
+    "過去の事故地点と多発ゾーンを可視化": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去の事故地点と多発ゾーンを可視化"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visualize Past Accidents & Hotspots"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可视化历史事故地点与高发区域"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "視覺化歷史事故地點與高發區域"
+          }
+        }
+      }
+    },
+    "死亡・重傷などの事故を色分け表示し、半径150m圏の多発エリアを強調します。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "死亡・重傷などの事故を色分け表示し、半径150m圏の多発エリアを強調します。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color-codes fatal and injury accidents and highlights high-frequency zones within a 150m radius."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按颜色区分死亡与受伤事故，并突出显示半径150米内的高发区域。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依顏色區分死亡與受傷事故，並突出顯示半徑150公尺內的高發區域。"
+          }
+        }
+      }
+    },
+    "接近時の音声アナウンス（無料）": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接近時の音声アナウンス（無料）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free Voice Proximity Alerts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费接近语音提示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免費接近語音提示"
+          }
+        }
+      }
+    },
+    "事故多発地点に近づくと音声と通知でお知らせします。安全警報機能はすべて無料です。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事故多発地点に近づくと音声と通知でお知らせします。安全警報機能はすべて無料です。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alerts you by voice and notification when approaching hotspots. All safety alert features are free."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接近事故高发地点时通过语音和通知提醒。所有安全预警功能完全免费。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接近事故高發地點時透過語音與通知提醒。所有安全預警功能完全免費。"
+          }
+        }
+      }
+    },
+    "位置情報は端末内のみで処理": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置情報は端末内のみで処理"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location Processed On-Device Only"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置信息仅在设备端处理"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置資訊僅在裝置端處理"
+          }
+        }
+      }
+    },
+    "現在地の危険度算出と接近案内にのみ使用し、外部サーバーへ送信・保存しません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在地の危険度算出と接近案内にのみ使用し、外部サーバーへ送信・保存しません。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used only to compute local risk and proximity alerts. Never sent to or stored on external servers."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅用于计算当前位置风险与接近提醒，不会发送或保存至外部服务器。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅用於計算目前位置風險與接近提醒，不會傳送或儲存至外部伺服器。"
+          }
+        }
+      }
+    },
+    "はじめる（位置情報の設定へ）": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "はじめる（位置情報の設定へ）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Started (Location Setup)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始使用（设置位置权限）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始使用（設定位置權限）"
+          }
+        }
+      }
+    },
+    "事故マップ プレミアム": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事故マップ プレミアム"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traffic Map Premium"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事故地图 高级版"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事故地圖 進階版"
+          }
+        }
+      }
+    },
+    "事故マップ・危険度診断・接近音声警告の基本安全機能はすべて無料です。広告を消したい場合や、比較PDFレポートを常時出力したい場合にアップグレードできます。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事故マップ・危険度診断・接近音声警告の基本安全機能はすべて無料です。広告を消したい場合や、比較PDFレポートを常時出力したい場合にアップグレードできます。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All core safety features (map, risk score, and voice alerts) are free. Upgrade anytime to remove ads or unlock unlimited comparison PDF reports."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地图、风险评分与语音提醒等核心安全功能全部免费。如需去除广告或随时导出对比 PDF 报告，可升级解锁。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地圖、風險評分與語音提醒等核心安全功能全部免費。如需去除廣告或隨時匯出比較 PDF 報告，可升級解鎖。"
+          }
+        }
+      }
+    },
+    "プラン選択": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラン選択"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Plan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择方案"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇方案"
+          }
+        }
+      }
+    },
+    "Pro・広告非表示": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro・広告非表示"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro & Remove Ads"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro・去广告"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro・去廣告"
+          }
+        }
+      }
+    },
+    "地点安全レポートPDF出力を常時解放": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地点安全レポートPDF出力を常時解放"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always unlock Location Safety PDF reports"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随时解锁地点安全 PDF 报告导出"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隨時解鎖地點安全 PDF 報告匯出"
+          }
+        }
+      }
+    },
+    "広告非表示＋地点安全レポートPDF出力を常時解放": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "広告非表示＋地点安全レポートPDF出力を常時解放"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove ads + unlimited Location Safety PDF reports"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去广告＋随时解锁地点安全 PDF 报告"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去廣告＋隨時解鎖地點安全 PDF 報告"
+          }
+        }
+      }
+    },
+    "半径%@・人身%d件（死亡%d件）": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "半径%@・人身%d件（死亡%d件）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radius %@ · %d injury (%d fatal)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "半径%@・人身%d起（死亡%d起）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "半徑%@・人身%d起（死亡%d起）"
+          }
+        }
+      }
+    },
+    "※スコアは半径300m圏の事故密度で算出": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "※スコアは半径300m圏の事故密度で算出"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "*Score is calculated using 300m accident density"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "※评分按半径300米事故密度计算"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "※評分依半徑300公尺事故密度計算"
+          }
+        }
+      }
+    },
+    "タップで表示切替・出典: 警察庁(〜%d年)": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タップで表示切替・出典: 警察庁(〜%d年)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to toggle · Source: NPA (up to %d)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击切换・来源：警察厅(截至%d年)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點擊切換・來源：警察廳(截至%d年)"
+          }
+        }
+      }
+    },
+    "Pro": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -4,6 +4,7 @@ import SwiftUI
 /// お気に入り保存した地点を危険度スコア順に比較・ジャンプできるシート。
 struct SavedLocationsSheet: View {
     @Binding var savedLocations: [SavedLocationItem]
+    var isSafeForInterruptions: Bool = true
     let onSelectLocation: (SavedLocationItem) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -48,9 +49,21 @@ struct SavedLocationsSheet: View {
                                                 .foregroundStyle(.primary)
                                             let r = Int(item.radiusMeters)
                                             let radiusText = r >= 1000 ? "\(r / 1000)km" : "\(r)m"
-                                            Text("半径\(radiusText)・人身\(item.totalAccidents)件（死亡\(item.fatalAccidents)件）")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
+                                            Text(
+                                                String(
+                                                    format: L10n.tr("半径%@・人身%d件（死亡%d件）"),
+                                                    radiusText,
+                                                    item.totalAccidents,
+                                                    item.fatalAccidents
+                                                )
+                                            )
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            if item.radiusMeters <= 100 {
+                                                Text("※スコアは半径300m圏の事故密度で算出")
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                            }
                                         }
 
                                         Spacer()
@@ -112,6 +125,26 @@ struct SavedLocationsSheet: View {
                                             .foregroundStyle(.secondary)
                                     }
                                 }
+
+                                if let proYearly = purchaseManager.proYearlyProduct {
+                                    Button {
+                                        Task { await purchaseManager.purchase(proYearly) }
+                                    } label: {
+                                        HStack {
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text("事故マップ Pro（年額プラン）")
+                                                    .font(.subheadline.bold())
+                                                Text("広告非表示＋地点安全レポートPDF出力を常時解放")
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            Spacer()
+                                            Text("\(proYearly.displayPrice)/年")
+                                                .font(.subheadline.bold())
+                                        }
+                                    }
+                                    .disabled(purchaseManager.isPurchasing)
+                                }
                             }
 
                             if let rewardErrorMessage {
@@ -156,7 +189,7 @@ struct SavedLocationsSheet: View {
                         }
 
                         Section {
-                            NativeAdCardView()
+                            NativeAdCardView(isSafeForInterruptions: isSafeForInterruptions)
                                 .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                                 .listRowBackground(Color.clear)
                         }

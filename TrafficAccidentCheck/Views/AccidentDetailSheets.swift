@@ -5,6 +5,7 @@ import SwiftUI
 /// 公式交通事故レコード（警察庁オープンデータ）の詳細表示シート。
 struct AccidentDetailSheet: View {
     let record: AccidentRecord
+    var isSafeForInterruptions: Bool = true
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -89,25 +90,27 @@ struct AccidentDetailSheet: View {
                     )
                 }
 
-                Section {
-                    ForEach(SafetyGoodsRecommendation.recommended(for: record)) { item in
-                        if let url = item.amazonSearchURL() {
-                            SafetyGoodsLinkRow(item: item, url: url)
+                if !record.isFatal {
+                    Section {
+                        ForEach(SafetyGoodsRecommendation.recommended(for: record)) { item in
+                            if let url = item.amazonSearchURL() {
+                                SafetyGoodsLinkRow(item: item, url: url)
+                            }
                         }
+                    } header: {
+                        HStack(spacing: 6) {
+                            Text("事故予防のおすすめ交通安全グッズ")
+                            Text("PR")
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Color.orange.opacity(0.2))
+                                .foregroundStyle(.orange)
+                                .clipShape(Capsule())
+                        }
+                    } footer: {
+                        Text("※PR：Amazonのアソシエイトとして、当アプリは適格販売により収入を得ています。")
                     }
-                } header: {
-                    HStack(spacing: 6) {
-                        Text("事故予防のおすすめ交通安全グッズ")
-                        Text("PR")
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Color.orange.opacity(0.2))
-                            .foregroundStyle(.orange)
-                            .clipShape(Capsule())
-                    }
-                } footer: {
-                    Text("※PR：Amazonのアソシエイトとして、当アプリは適格販売により収入を得ています。")
                 }
 
                 Section("位置・出典情報") {
@@ -135,7 +138,7 @@ struct AccidentDetailSheet: View {
                 }
 
                 Section {
-                    NativeAdCardView()
+                    NativeAdCardView(isSafeForInterruptions: isSafeForInterruptions)
                         .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                         .listRowBackground(Color.clear)
                 }

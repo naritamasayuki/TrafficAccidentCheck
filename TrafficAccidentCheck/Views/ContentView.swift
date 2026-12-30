@@ -42,6 +42,9 @@ struct ContentView: View {
     @State private var isShowingBugReportSheet = false
     @State private var isShowingDangerDetail = false
     @State private var savedLocations: [SavedLocationItem] = SavedLocationStore.load()
+    @AppStorage("TrafficAccidentCheck.HasSeenOnboarding.v1") private var hasSeenOnboarding = false
+    @State private var isShowingOnboardingSheet = false
+    @State private var isShowingPaywallSheet = false
     @State private var isShowingSavedLocationsSheet = false
     @State private var isShowingShareReportSheet = false
     @State private var isShowingSaveLocationAlert = false
@@ -105,8 +108,11 @@ struct ContentView: View {
             }
         }
         .sheet(item: $selectedAccident) { record in
-            AccidentDetailSheet(record: record)
-                .presentationDetents([.medium, .large])
+            AccidentDetailSheet(
+                record: record,
+                isSafeForInterruptions: locationManager.isSafeForInterruptions
+            )
+            .presentationDetents([.medium, .large])
         }
         .sheet(item: $selectedSNSReport) { report in
             SNSReportDetailSheet(
@@ -148,13 +154,27 @@ struct ContentView: View {
                 }
             )
         }
+        .sheet(isPresented: $isShowingOnboardingSheet) {
+            OnboardingSheet(latestYear: dataStore.latestYear > 0 ? Int(dataStore.latestYear) : 2025) {
+                hasSeenOnboarding = true
+                isShowingOnboardingSheet = false
+                locationManager.requestPermissionsAndStart()
+            }
+        }
+        .sheet(isPresented: $isShowingPaywallSheet) {
+            PaywallSheet()
+                .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $isShowingBugReportSheet) {
             BugReportSheetView(filter: filter, isGoogleMapsConfigured: isGoogleMapsConfigured)
         }
         .sheet(isPresented: $isShowingSavedLocationsSheet, onDismiss: {
             scheduleInterstitialCheck()
         }) {
-            SavedLocationsSheet(savedLocations: $savedLocations) { item in
+            SavedLocationsSheet(
+                savedLocations: $savedLocations,
+                isSafeForInterruptions: locationManager.isSafeForInterruptions
+            ) { item in
                 locationManager.isFollowingUser = false
                 jumpToCoordinate(CLLocationCoordinate2D(latitude: item.latitude, longitude: item.longitude))
             }
@@ -426,6 +446,14 @@ extension ContentView {
                     isShowingFilterSheet = true
                 }
 
+                pillButton(
+                    title: "Pro",
+                    icon: "crown.fill",
+                    activeColor: .orange
+                ) {
+                    isShowingPaywallSheet = true
+                }
+
                 let activeSNSCount = snsReports.filter { !filter.hiddenSNSReportIDs.contains($0.id) }.count
                 Menu {
                     Button {
@@ -616,9 +644,15 @@ extension ContentView {
             }
 
             HStack {
-                Text("タップで表示切替")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                Text(
+                    dataStore.latestYear > 0
+                        ? String(format: L10n.tr("タップで表示切替・出典: 警察庁(〜%d年)"), Int(dataStore.latestYear))
+                        : L10n.tr("タップで表示切替")
+                )
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 Spacer()
                 Text("表示 \(visibleRecords.count)/\(totalMatchedInBox)件")
                     .font(.caption.weight(.medium))
@@ -669,7 +703,11 @@ extension ContentView {
     }
 
     private func initializeAppData() async {
-        locationManager.requestPermissionsAndStart()
+        if hasSeenOnboarding {
+            locationManager.requestPermissionsAndStart()
+        } else {
+            isShowingOnboardingSheet = true
+        }
 
         do {
             let store = try await Task.detached(priority: .userInitiated) {

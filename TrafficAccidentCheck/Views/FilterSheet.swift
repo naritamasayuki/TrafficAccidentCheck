@@ -218,14 +218,14 @@ struct FilterSheet: View {
                 }
 
                 Section("プレミアム・広告設定") {
-                    if purchaseManager.shouldHideAds {
-                        Label(
-                            purchaseManager.isProActive ? "事故マップ Pro ご利用中" : "広告非表示オプション 購入済み",
-                            systemImage: "checkmark.seal.fill"
-                        )
-                        .foregroundStyle(.green)
+                    if purchaseManager.isProActive {
+                        Label("事故マップ Pro ご利用中", systemImage: "checkmark.seal.fill")
+                            .foregroundStyle(.green)
                     } else {
-                        if let removeAds = purchaseManager.removeAdsProduct {
+                        if purchaseManager.isAdsRemoved {
+                            Label("広告非表示オプション 購入済み", systemImage: "checkmark.seal.fill")
+                                .foregroundStyle(.green)
+                        } else if let removeAds = purchaseManager.removeAdsProduct {
                             Button {
                                 Task { await purchaseManager.purchase(removeAds) }
                             } label: {
@@ -253,9 +253,13 @@ struct FilterSheet: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("事故マップ Pro（年額プラン）")
                                             .font(.subheadline.bold())
-                                        Text("広告非表示＋地点安全レポートPDF出力")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
+                                        Text(
+                                            purchaseManager.isAdsRemoved
+                                                ? "地点安全レポートPDF出力を常時解放"
+                                                : "広告非表示＋地点安全レポートPDF出力"
+                                        )
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     Text("\(proYearly.displayPrice)/年")
@@ -265,7 +269,8 @@ struct FilterSheet: View {
                             .disabled(purchaseManager.isPurchasing)
                         }
 
-                        if purchaseManager.removeAdsProduct == nil && purchaseManager.proYearlyProduct == nil {
+                        if (purchaseManager.isAdsRemoved || purchaseManager.removeAdsProduct == nil)
+                            && purchaseManager.proYearlyProduct == nil {
                             Button {
                                 Task { await purchaseManager.loadProducts() }
                             } label: {
