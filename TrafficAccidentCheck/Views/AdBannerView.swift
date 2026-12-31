@@ -43,8 +43,13 @@ final class AdMobService: ObservableObject {
         self.configuration = AdMobConfiguration.current()
     }
 
+    private var isOnboardingPending: Bool {
+        !UserDefaults.standard.bool(forKey: "TrafficAccidentCheck.HasSeenOnboarding.v1")
+    }
+
     /// 位置情報権限が確定し、かつアプリがアクティブな状態で UMP → ATT → AdMob SDK 初期化を順番に実行する。
     func startAdFlowAfterActive() {
+        guard !isOnboardingPending else { return }
         guard !hasCompletedAdFlow else {
             if needsATTRetry,
                ATTrackingManager.trackingAuthorizationStatus == .notDetermined,

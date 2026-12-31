@@ -11,6 +11,7 @@ struct SavedLocationsSheet: View {
     @ObservedObject private var purchaseManager = StorePurchaseManager.shared
     @State private var isShowingFirstClearAlert = false
     @State private var isShowingSecondClearAlert = false
+    @State private var isShowingPaywall = false
     @State private var pdfReportURL: URL?
     @State private var rewardErrorMessage: String?
 
@@ -125,25 +126,35 @@ struct SavedLocationsSheet: View {
                                             .foregroundStyle(.secondary)
                                     }
                                 }
+                                .disabled(!isSafeForInterruptions)
 
-                                if let proYearly = purchaseManager.proYearlyProduct {
-                                    Button {
-                                        Task { await purchaseManager.purchase(proYearly) }
-                                    } label: {
-                                        HStack {
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text("事故マップ Pro（年額プラン）")
-                                                    .font(.subheadline.bold())
-                                                Text("広告非表示＋地点安全レポートPDF出力を常時解放")
-                                                    .font(.caption2)
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                            Spacer()
+                                if !isSafeForInterruptions {
+                                    Text("走行中は動画広告を再生できません。安全な場所に停車してからお試しください。")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Button {
+                                    isShowingPaywall = true
+                                } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("事故マップ Pro（年額プラン）")
+                                                .font(.subheadline.bold())
+                                            Text(
+                                                purchaseManager.isAdsRemoved
+                                                    ? "地点安全レポートPDF出力を常時解放"
+                                                    : "広告非表示＋地点安全レポートPDF出力を常時解放"
+                                            )
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        if let proYearly = purchaseManager.proYearlyProduct {
                                             Text("\(proYearly.displayPrice)/年")
                                                 .font(.subheadline.bold())
                                         }
                                     }
-                                    .disabled(purchaseManager.isPurchasing)
                                 }
                             }
 
@@ -220,6 +231,10 @@ struct SavedLocationsSheet: View {
             } message: {
                 Text("削除したお気に入り地点は元に戻せません。")
             }
+            .sheet(isPresented: $isShowingPaywall) {
+                PaywallSheet()
+                    .presentationDetents([.large])
+            }
         }
     }
 
@@ -254,10 +269,23 @@ struct SavedLocationsSheet: View {
                 }
                 let r = Int(item.radiusMeters)
                 let radiusText = r >= 1000 ? "\(r / 1000)km" : "\(r)m"
-                let line = "\(index + 1). \(item.name)  |  \(item.score)/100 (\(item.dangerLevel.localizedName))  |  \(radiusText): \(item.totalAccidents)件（死亡 \(item.fatalAccidents)件）"
+                let countText = String(
+                    format: L10n.tr("半径%@・人身%d件（死亡%d件）"),
+                    radiusText,
+                    item.totalAccidents,
+                    item.fatalAccidents
+                )
+                let line = "\(index + 1). \(item.name)  |  \(item.score)/100 (\(item.dangerLevel.localizedName))  |  \(countText)"
                 line.draw(in: CGRect(x: 36, y: y, width: 523, height: 22), withAttributes: bodyAttrs)
-                y += 24
+                y += 20
+                if item.radiusMeters <= 100 {
+                    L10n.tr("※スコアは半径300m圏の事故密度で算出")
+                        .draw(in: CGRect(x: 48, y: y, width: 511, height: 16), withAttributes: bodyAttrs)
+                    y += 18
+                }
             }
+            let disclaimer = L10n.tr("※本アプリは警察庁が公開しているオープンデータを加工して作成した独自の民間アプリであり、警察庁・政府機関・自治体等を代表するものではなく提携関係もありません。")
+            disclaimer.draw(in: CGRect(x: 36, y: 786, width: 523, height: 44), withAttributes: bodyAttrs)
         }
 
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("TrafficSafetyReport.pdf")

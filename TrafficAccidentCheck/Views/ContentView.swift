@@ -43,6 +43,7 @@ struct ContentView: View {
     @State private var isShowingDangerDetail = false
     @State private var savedLocations: [SavedLocationItem] = SavedLocationStore.load()
     @AppStorage("TrafficAccidentCheck.HasSeenOnboarding.v1") private var hasSeenOnboarding = false
+    @ObservedObject private var purchaseManager = StorePurchaseManager.shared
     @State private var isShowingOnboardingSheet = false
     @State private var isShowingPaywallSheet = false
     @State private var isShowingSavedLocationsSheet = false
@@ -159,6 +160,7 @@ struct ContentView: View {
                 hasSeenOnboarding = true
                 isShowingOnboardingSheet = false
                 locationManager.requestPermissionsAndStart()
+                AdMobService.shared.startAdFlowAfterActive()
             }
         }
         .sheet(isPresented: $isShowingPaywallSheet) {
@@ -402,6 +404,16 @@ extension ContentView {
     private var quickControlBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                if !purchaseManager.isProActive {
+                    pillButton(
+                        title: "Pro",
+                        icon: "crown.fill",
+                        activeColor: .orange
+                    ) {
+                        isShowingPaywallSheet = true
+                    }
+                }
+
                 pillButton(
                     title: locationManager.isFollowingUser ? "現在地追従中" : "現在地へ移動",
                     icon: locationManager.isFollowingUser ? "location.fill" : "location",
@@ -444,14 +456,6 @@ extension ContentView {
                     activeColor: filter.hasActiveCriteria ? .accentColor : nil
                 ) {
                     isShowingFilterSheet = true
-                }
-
-                pillButton(
-                    title: "Pro",
-                    icon: "crown.fill",
-                    activeColor: .orange
-                ) {
-                    isShowingPaywallSheet = true
                 }
 
                 let activeSNSCount = snsReports.filter { !filter.hiddenSNSReportIDs.contains($0.id) }.count
@@ -703,6 +707,9 @@ extension ContentView {
     }
 
     private func initializeAppData() async {
+        if !hasSeenOnboarding && CLLocationManager().authorizationStatus != .notDetermined {
+            hasSeenOnboarding = true
+        }
         if hasSeenOnboarding {
             locationManager.requestPermissionsAndStart()
         } else {

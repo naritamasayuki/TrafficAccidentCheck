@@ -73,14 +73,11 @@ ADMOB_INTERSTITIAL_UNIT_ID = ca-app-pub-XXXXXXXXXXXXXXXX/WWWWWWWWWW
   ```bash
   swiftc -parse-as-library \
     TrafficAccidentCheck/Utilities/AppLogger.swift \
-    TrafficAccidentCheck/Models/AccidentRecord.swift \
-    TrafficAccidentCheck/Models/SNSAccidentReport.swift \
-    TrafficAccidentCheck/Models/AccidentFilter.swift \
+    TrafficAccidentCheck/Models/*.swift \
     TrafficAccidentCheck/Services/AccidentDataStore.swift \
     TrafficAccidentCheck/Services/SNSAccidentService.swift \
     TrafficAccidentCheck/Services/DangerAnalyzer.swift \
-    scripts/run_swift_core_tests.swift \
-    -o /tmp/core_tests && /tmp/core_tests
+    scripts/run_swift_core_tests.swift -o /tmp/core_tests && /tmp/core_tests
   ```
 - **Xcode テストターゲットビルド**:
   ```bash

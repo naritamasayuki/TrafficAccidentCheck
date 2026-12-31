@@ -217,7 +217,10 @@ struct SafetyGoodsRecommendation: Identifiable, Equatable, Sendable {
             selected.append(vest)
         }
         // 歩行者・自転車関連の事故類型・当事者の場合は自転車/視認グッズを優先
-        if (record.accidentTypeCode == 1 || record.partyACode == 5 || record.partyBCode == 5 || record.partyACode == 6 || record.partyBCode == 6),
+        let bikeOrPedestrian: Set<UInt8> = [51, 52, 61]
+        if (record.accidentTypeCode == 1
+            || bikeOrPedestrian.contains(record.partyACode)
+            || bikeOrPedestrian.contains(record.partyBCode)),
            let bike = allItems.first(where: { $0.id == "bike_safety" }),
            !selected.contains(bike) {
             selected.append(bike)

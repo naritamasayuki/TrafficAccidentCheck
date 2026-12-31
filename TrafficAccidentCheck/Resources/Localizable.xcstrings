@@ -13021,6 +13021,64 @@
           }
         }
       }
+    },
+    "出典：警察庁 交通事故統計オープンデータ（〜%d年）\n※本アプリは独自の民間アプリであり、公的機関を代表するものではありません。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出典：警察庁 交通事故統計オープンデータ（〜%d年）\n※本アプリは独自の民間アプリであり、公的機関を代表するものではありません。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: National Police Agency traffic accident open data (through %d)\n*This is an independent app and does not represent any government agency."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来源：日本警察厅交通事故统计开放数据（截至%d年）\n※本应用为独立民间应用，不代表任何政府机构。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "來源：日本警察廳交通事故統計開放資料（截至%d年）\n※本應用為獨立民間應用，不代表任何政府機構。"
+          }
+        }
+      }
+    },
+    "走行中は動画広告を再生できません。安全な場所に停車してからお試しください。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "走行中は動画広告を再生できません。安全な場所に停車してからお試しください。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video ads cannot be played while moving. Please park safely and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行驶中无法播放视频广告，请在安全地点停车后再试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行駛中無法播放影片廣告，請在安全地點停車後再試。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
