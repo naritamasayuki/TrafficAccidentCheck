@@ -160,7 +160,9 @@ struct ContentView: View {
                 hasSeenOnboarding = true
                 isShowingOnboardingSheet = false
                 locationManager.requestPermissionsAndStart()
-                AdMobService.shared.startAdFlowAfterActive()
+                if CLLocationManager().authorizationStatus != .notDetermined {
+                    AdMobService.shared.startAdFlowAfterActive()
+                }
             }
         }
         .sheet(isPresented: $isShowingPaywallSheet) {
@@ -405,13 +407,18 @@ extension ContentView {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 if !purchaseManager.isProActive {
-                    pillButton(
-                        title: "Pro",
-                        icon: "crown.fill",
-                        activeColor: .orange
-                    ) {
+                    Button {
                         isShowingPaywallSheet = true
+                    } label: {
+                        Image(systemName: "crown.fill")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.orange)
+                            .frame(width: 34, height: 34)
+                            .background(.ultraThinMaterial, in: Circle())
+                            .overlay(Circle().stroke(Color.orange.opacity(0.45), lineWidth: 1))
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.tr("事故マップ Pro（年額プラン）"))
                 }
 
                 pillButton(

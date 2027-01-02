@@ -261,9 +261,11 @@ struct SavedLocationsSheet: View {
             let dateText = DateFormatter.localizedString(from: Date(), dateStyle: .medium, timeStyle: .short)
             dateText.draw(in: CGRect(x: 36, y: 66, width: 523, height: 18), withAttributes: bodyAttrs)
 
+            let footerTop: CGFloat = 786
             var y: CGFloat = 96
             for (index, item) in sortedLocations.enumerated() {
-                if y > 780 {
+                let needed: CGFloat = item.radiusMeters <= 100 ? 38 : 20
+                if y + needed > footerTop - 6 {
                     context.beginPage()
                     y = 40
                 }

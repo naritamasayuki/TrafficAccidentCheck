@@ -45,6 +45,7 @@ final class AdMobService: ObservableObject {
 
     private var isOnboardingPending: Bool {
         !UserDefaults.standard.bool(forKey: "TrafficAccidentCheck.HasSeenOnboarding.v1")
+            && CLLocationManager().authorizationStatus == .notDetermined
     }
 
     /// 位置情報権限が確定し、かつアプリがアクティブな状態で UMP → ATT → AdMob SDK 初期化を順番に実行する。
